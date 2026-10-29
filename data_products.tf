@@ -44,8 +44,31 @@ data "immuta_domain_data_sources" "data_products" {
   ]
 }
 
+# The data product's tables: the domain's data sources whose names end in one
+# of its table names, for example
+# "databricks"."stu_catalog"."insurance"."gold_loss_ratio".
+locals {
+  data_product_data_sources = {
+    for key, product in local.managed_data_products : key => [
+      for data_source in data.immuta_domain_data_sources.data_products[key].data_sources :
+      data_source.id if contains(product.tables, trim(reverse(split(".", data_source.name))[0], "\""))
+    ]
+  }
+}
+
 resource "immuta_data_product" "data_products" {
   for_each = local.managed_data_products
+
+  lifecycle {
+    # Immuta assigns data sources to a new domain in the background, so on the
+    # first apply the domain can still be empty when it is read. Fail rather
+    # than create a data product without its tables; apply again once Immuta
+    # has caught up.
+    precondition {
+      condition     = length(local.data_product_data_sources[each.key]) == length(each.value.tables)
+      error_message = "Found ${length(local.data_product_data_sources[each.key])} of the ${length(each.value.tables)} tables for data product \"${each.value.name}\" in domain \"${each.value.domain}\". Immuta may still be assigning data sources to the domain; run terraform apply again in a minute."
+    }
+  }
 
   name                     = each.value.name
   description              = each.value.description
@@ -55,10 +78,5 @@ resource "immuta_data_product" "data_products" {
   data_access_request_form_id       = data.immuta_request_form.data_products[each.value.request_form].id
   masking_exception_request_form_id = data.immuta_request_form.data_products[each.value.request_form].id
 
-  # Data source names end in the table name, for example
-  # "databricks"."stu_catalog"."insurance"."gold_loss_ratio".
-  data_sources = [
-    for data_source in data.immuta_domain_data_sources.data_products[each.key].data_sources :
-    data_source.id if contains(each.value.tables, trim(reverse(split(".", data_source.name))[0], "\""))
-  ]
+  data_sources = local.data_product_data_sources[each.key]
 }

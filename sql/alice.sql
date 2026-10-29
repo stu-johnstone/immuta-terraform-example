@@ -1,3 +1,17 @@
+-- ============================================================================
+-- Alice Morgan: CEO
+-- Executives group; Region APAC, EMEA and AMER.
+--
+-- CAN:     Gold (business insight) tables in every business unit, all regions.
+-- MASKED:  Names and dates of birth hashed; email, phone, government IDs and
+--          financial accounts REDACTED.
+-- CANNOT:  Silver or bronze (raw) tables.
+--
+-- Policies: subscription-executive-insights, data-row-region,
+-- data-mask-names-dob, data-mask-sensitive-pii.
+-- Run signed in as Alice's service principal.
+-- ============================================================================
+
 USE CATALOG stu_catalog;
 
 WITH personas (application_id, display_name) AS (

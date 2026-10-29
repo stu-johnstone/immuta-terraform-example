@@ -457,8 +457,10 @@ locals {
       attributes = {
         Region = ["APAC"]
 
-        # Brian's approval of unmasked names and dates of birth (DEMO-103).
-        "PII Access" = ["Names and Dates of Birth"]
+        # Brian's approval of unmasked names and dates of birth (DEMO-103):
+        # uncomment when her request is approved. Until then all PII is
+        # masked for her.
+        # "PII Access" = ["Names and Dates of Birth"]
       }
     }
 

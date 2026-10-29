@@ -1,3 +1,19 @@
+-- ============================================================================
+-- Cassandra Lee: Analyst
+-- Analytics group; Region APAC.
+--
+-- CAN:     Silver and gold tables in every business unit, APAC rows only.
+-- MASKED:  All PII: names and dates of birth hashed; email, phone,
+--          government IDs and financial accounts REDACTED. Once Brian
+--          approves her request (DEMO-103), names and dates of birth are
+--          shown in the clear.
+-- CANNOT:  Bronze (raw) tables, or EMEA and AMER rows.
+--
+-- Policies: subscription-analytics, data-row-region, data-mask-names-dob,
+-- data-mask-sensitive-pii.
+-- Run signed in as Cassandra's service principal.
+-- ============================================================================
+
 USE CATALOG stu_catalog;
 
 --SHOW WHO I AM

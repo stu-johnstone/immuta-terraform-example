@@ -1,3 +1,19 @@
+-- ============================================================================
+-- Brian Walsh: Manager, Retail Banking
+-- BusinessUnit Retail Banking; Region APAC.
+--
+-- CAN:     Retail Banking silver and gold tables, APAC rows only.
+-- MASKED:  Names and dates of birth hashed; email, phone, government IDs and
+--          financial accounts REDACTED.
+-- CANNOT:  Other business units (e.g. Insurance), EMEA or AMER rows, or
+--          bronze (raw) tables.
+--
+-- Access follows his BusinessUnit attribute (DEMO-102): change it in
+-- locals.tf, for example to Hospitals, and his access moves with it.
+-- Policies: subscription-business-unit-retail-banking, data-row-region,
+-- data-mask-names-dob, data-mask-sensitive-pii.
+-- Run signed in as Brian's service principal.
+-- ============================================================================
 
 USE CATALOG stu_catalog;
 
