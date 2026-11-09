@@ -47,7 +47,7 @@ LIMIT 10;
 
 -- CANNOT SEE PII DATA
 
-SELECT customer_id, first_name, last_name, date_of_birth, email, mobile_phone, tax_file_number, region
+SELECT customer_id,  first_name, last_name, date_of_birth, email, mobile_phone, tax_file_number, region
 FROM retail_banking.silver_customers
 LIMIT 10;
 

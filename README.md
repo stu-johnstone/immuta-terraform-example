@@ -20,7 +20,8 @@ The example manages common Immuta resources:
 - Identifiers (regex, column name regex and dictionary)
 - Copying reference identifiers into a domain
 - Classification frameworks (tag sensitivity and classification rules)
-- Databricks, Snowflake and Redshift connections (structured so Trino can be added)
+- Databricks, Snowflake and Redshift connections, and an optional Google BigQuery
+  connection (structured so Trino can be added)
 - Data object settings and tags on the registered Harbourstone and Vitalis data
 - Dynamic domain assignment by tag
 - Data and subscription policies, one YAML file each in `policies/`; the
@@ -136,6 +137,23 @@ Redshift: a user with a password).
 On Redshift, unlike Snowflake and Databricks, the schemas must exist before
 the connection is created. Load the HR data (database `hr`, one schema per
 company; see `data/README.md`) before the first `make apply`.
+
+### BigQuery service account
+
+The BigQuery connection is optional, in public preview, and must be enabled
+for the tenant. Set `bigquery` in `environments/<environment>.tfvars` to
+manage it. Immuta signs in with a Google Cloud service account's JSON key,
+which Terraform reads from a file outside the repository
+(`bigquery.service_account_key_file`, default
+`~/.config/gcloud/immuta-bigquery-key.json`).
+
+Before applying, follow Immuta's
+[Register a Google BigQuery Connection](https://documentation.immuta.com/saas/configuration/integrations/google-bigquery/google-bigquery-viewless-integration/register-a-google-bigquery-connection)
+requirements: enable the APIs it lists, create the custom role and the
+service account, grant the role, and create the JSON key. The key identifies
+the service account. Set `immuta_role` if the role's ID is not
+`ImmutaGovernanceRole`, and `immuta_dataset` (default `immuta_metadata`) to
+give each environment sharing the project its own dataset.
 
 ### Snowflake key pair
 

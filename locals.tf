@@ -440,6 +440,36 @@ locals {
         }
       }
     }
+
+    # Google BigQuery, managed only when var.bigquery is set (see
+    # connections.tf). Cannot be updated in place: projectId, location,
+    # immutaDataset, directoryCustomerId.
+    bigquery = {
+      technology = "BigQuery"
+
+      credential = {
+        authenticationType = "ServiceAccountJsonKey"
+      }
+
+      configuration = {
+        clientConfiguration = {
+          projectId           = try(var.bigquery.project_id, null)
+          location            = try(var.bigquery.location, null)
+          directoryCustomerId = try(var.bigquery.directory_customer_id, null)
+          immutaDataset       = try(var.bigquery.immuta_dataset, null)
+          immutaRole          = try(var.bigquery.immuta_role, null)
+        }
+        dataObjectSync = {
+          enabled   = true
+          startTime = 0
+          schedule  = "EVERY_24_HOURS"
+        }
+        syncOnCreate = true
+        dataObjectDefaults = {
+          syncPolicy = false
+        }
+      }
+    }
   }
 
   # The people in DEMO.md. In the demo their attributes come from Entra; here

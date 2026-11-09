@@ -23,6 +23,17 @@ snowflake_username  = "IMMUTA_SYSTEM_USER"
 redshift_host     = "my-cluster.abc123xyz.us-east-1.redshift.amazonaws.com"
 redshift_username = "immuta_system"
 
+# Optional Google BigQuery connection; leave unset for none. The service
+# account's JSON key is read from a file (see README.md).
+# bigquery = {
+#   project_id               = "my-gcp-project"
+#   location                 = "US"
+#   directory_customer_id    = "C01234abc"
+#   service_account_key_file = "~/.config/gcloud/immuta-bigquery-key.json"  # the default
+#   immuta_role              = "ImmutaGovernanceRole"                       # the default
+#   immuta_dataset           = "immuta_metadata"                            # the default
+# }
+
 # An existing Immuta user who owns the data objects connections register.
 data_owner_email = "data.owner@example.com"
 
