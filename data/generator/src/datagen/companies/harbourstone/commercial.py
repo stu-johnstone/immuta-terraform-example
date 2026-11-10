@@ -426,7 +426,7 @@ SELECT
   SUM(total_limit_aud) AS total_limit_aud,
   SUM(total_drawn_aud) AS total_drawn_aud,
   {d.pct('SUM(total_drawn_aud)', 'SUM(total_limit_aud)')} AS utilisation_pct,
-  ROUND(AVG(CAST(risk_grade AS {d.type('decimal(4,2)')})), 1) AS avg_risk_grade,
+  ROUND(AVG(CAST(risk_grade AS {d.cast_type('decimal(4,2)')})), 1) AS avg_risk_grade,
   SUM(CASE WHEN risk_band IN ('HIGH', 'WATCHLIST') THEN 1 ELSE 0 END) AS high_risk_borrowers,
   SUM(CASE WHEN risk_band IN ('HIGH', 'WATCHLIST') THEN total_drawn_aud ELSE 0 END) AS high_risk_drawn_aud,
   SUM(covenant_breaches_6_months) AS covenant_breaches_6_months,

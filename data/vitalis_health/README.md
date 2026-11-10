@@ -7,11 +7,16 @@ three businesses: **private health insurance**, **private hospitals** and
 
 | File | Platform | Contains |
 |---|---|---|
+| [`databricks/vitalis_health.sql`](databricks/vitalis_health.sql) | Databricks | Your catalog: schemas `health_insurance`, `hospitals`, `dental` |
 | [`snowflake/vitalis_health.sql`](snowflake/vitalis_health.sql) | Snowflake | Your database: schemas `health_insurance`, `hospitals`, `dental` |
+| [`redshift/vitalis_health.sql`](redshift/vitalis_health.sql) | Redshift | Database `vitalis`: schemas `health_insurance`, `hospitals`, `dental` |
+| [`bigquery/vitalis_health_health_insurance.sql`](bigquery/vitalis_health_health_insurance.sql), [`..._hospitals.sql`](bigquery/vitalis_health_hospitals.sql), [`..._dental.sql`](bigquery/vitalis_health_dental.sql) | BigQuery | Datasets `health_insurance`, `hospitals`, `dental` |
 | [`redshift/vitalis_hr.sql`](redshift/vitalis_hr.sql) | Redshift | Schema `vitalis` in database `hr` |
 | [`bigquery/vitalis_marketing.sql`](bigquery/vitalis_marketing.sql) | BigQuery | Dataset `vitalis_marketing` |
 
-See the [data README](../README.md) for how to run the files, the medallion
+The operational data (the three businesses) is the same on every platform;
+load it on whichever one you are demonstrating. See the
+[data README](../README.md) for how to run the files, the medallion
 layers and regions.
 
 ## How the data connects

@@ -1,7 +1,7 @@
 # Vitalis health data (see data/vitalis_health/README.md):
 # - Medicare numbers and health identifiers are hashed for everyone, so
 #   records can still be linked without exposing them.
-# - Diagnoses are hidden (null) and phone and Medicare numbers in free-text
+# - Diagnoses and dental medical alerts are hidden (null) and phone and Medicare numbers in free-text
 #   notes are redacted, except for treating clinicians (the Clinicians group).
 name: Mask health data
 policyKey: data mask health

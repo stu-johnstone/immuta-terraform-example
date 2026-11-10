@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from ..model import Script
-from . import forgeline, harbourstone, vitalis
+from . import harbourstone, vitalis
 
 
 def scripts() -> list[Script]:
-    return [*harbourstone.scripts(), *vitalis.scripts(), *forgeline.scripts()]
+    return [*harbourstone.scripts(), *vitalis.scripts()]

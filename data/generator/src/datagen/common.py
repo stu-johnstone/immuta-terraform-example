@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .model import Schema, Script
+
 REGIONS = {
     "APAC": ("AU", "NZ", "SG", "JP", "IN", "MY", "ID", "HK"),
     "EMEA": ("GB", "IE", "DE", "FR", "NL", "AE", "ZA"),
@@ -73,3 +75,32 @@ def meta_columns():
     from .model import Col
 
     return [Col("_source_system", "string"), Col("_batch_id", "string")]
+
+
+# Platforms each company's operational data is written for.
+OPERATIONAL_PLATFORMS = ("databricks", "snowflake", "redshift", "bigquery")
+
+
+def operational_scripts(company: Company, description: str, schemas: list[Schema]) -> list[Script]:
+    """The company's operational data (one schema per business) for every
+    platform, so any company can be loaded on any platform:
+    <folder>/<platform>/<folder>.sql. BigQuery rejects scripts over 1,024K
+    characters, so it gets one file per business, <folder>_<business>.sql."""
+    scripts = []
+    for platform in OPERATIONAL_PLATFORMS:
+        if platform == "bigquery":
+            parts = [(f"{company.folder}_{schema.name}", f"{company.name} - {schema.title}", [schema]) for schema in schemas]
+        else:
+            parts = [(company.folder, company.name, schemas)]
+        scripts += [
+            Script(
+                path=f"{company.folder}/{platform}/{file}.sql",
+                title=title,
+                description=description,
+                platform=platform,
+                container=company.key,
+                schemas=part,
+            )
+            for file, title, part in parts
+        ]
+    return scripts

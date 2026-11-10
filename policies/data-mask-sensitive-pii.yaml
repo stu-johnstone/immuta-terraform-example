@@ -1,5 +1,5 @@
-# Contact details, government IDs and financial account numbers are redacted
-# for everyone, including executives and AI agents acting for them.
+# Contact details and financial account numbers are redacted for everyone,
+# including executives and AI agents acting for them.
 name: Redact sensitive PII
 policyKey: data mask sensitive pii
 type: data
@@ -11,8 +11,6 @@ actions:
             - type: columnTags
               columnTag: PII.Contact Details
             - type: columnTags
-              columnTag: PII.Government ID
-            - type: columnTags
               columnTag: PII.Financial Account
           maskingConfig:
             type: Constant
@@ -21,7 +19,5 @@ circumstanceOperator: any
 circumstances:
   - type: columnTags
     columnTag: PII.Contact Details
-  - type: columnTags
-    columnTag: PII.Government ID
   - type: columnTags
     columnTag: PII.Financial Account

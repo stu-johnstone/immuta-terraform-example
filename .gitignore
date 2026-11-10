@@ -44,6 +44,3 @@ terraform.rc
 # planout
 .env
 tf.log
-
-# Simulated CI/CD output (plan and AI review)
-.ci/

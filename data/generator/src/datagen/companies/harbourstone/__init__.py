@@ -1,11 +1,11 @@
 """Harbourstone Financial Group: retail banking, commercial banking and
 general (P&C) insurance. Head office Sydney, with branches in New Zealand,
-Singapore and London. Operational data is on Databricks."""
+Singapore and London."""
 
 from __future__ import annotations
 
 from ... import hr, marketing
-from ...common import Company
+from ...common import Company, operational_scripts
 from ...model import Script
 
 COMPANY = Company(
@@ -52,17 +52,12 @@ COMPANY = Company(
 def scripts() -> list[Script]:
     from . import commercial, insurance, retail
 
-    operational = Script(
-        path=f"{COMPANY.folder}/databricks/{COMPANY.folder}.sql",
-        title=COMPANY.name,
-        description=(
-            "Retail banking, commercial banking and general insurance data for Harbourstone "
-            "Financial Group, a bank and insurer headquartered in Sydney with branches in "
-            "New Zealand, Singapore and London. One schema per business, each with bronze, "
-            "silver and gold tables."
-        ),
-        platform="databricks",
-        container=COMPANY.key,
-        schemas=[retail.schema(), commercial.schema(), insurance.schema()],
+    operational = operational_scripts(
+        COMPANY,
+        "Retail banking, commercial banking and general insurance data for Harbourstone "
+        "Financial Group, a bank and insurer headquartered in Sydney with branches in "
+        "New Zealand, Singapore and London. One schema per business, each with bronze, "
+        "silver and gold tables.",
+        [retail.schema(), commercial.schema(), insurance.schema()],
     )
-    return [operational, hr.script(COMPANY), marketing.script(COMPANY)]
+    return [*operational, hr.script(COMPANY), marketing.script(COMPANY)]

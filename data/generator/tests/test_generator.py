@@ -51,6 +51,22 @@ def test_redshift_has_no_comment_on(script):
         assert not statement.startswith("COMMENT ON"), statement[:200]
 
 
+@pytest.mark.parametrize("script", [s for s in SCRIPTS if s.platform == "redshift"], ids=lambda s: s.path)
+def test_redshift_values_fit_their_columns(script):
+    """Redshift VARCHAR lengths are in bytes, and it rejects longer values."""
+    redshift = DIALECTS["redshift"]
+    for schema in script.schemas:
+        for table in schema.bronze:
+            for index, column in enumerate(table.columns):
+                size = re.fullmatch(r"VARCHAR\((\d+)\)", redshift.type(column.type))
+                if not size:
+                    continue
+                for row in table.rows:
+                    value = row[index]
+                    assert not isinstance(value, str) or len(value.encode()) <= int(size.group(1)), (
+                        f"{table.name}.{column.name}: {len(value.encode())} bytes")
+
+
 @pytest.mark.parametrize("script", [s for s in SCRIPTS if s.platform == "databricks"], ids=lambda s: s.path)
 def test_databricks_uses_current_catalog(script):
     """Each person has their own catalog in a shared workspace, so scripts

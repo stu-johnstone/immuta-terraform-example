@@ -1,51 +1,38 @@
 -- ============================================================================
--- Brian Walsh: Manager, Retail Banking
--- BusinessUnit Retail Banking; Region APAC.
+-- Brian Walsh: Manager, Hospitals
+-- BusinessUnit Hospitals; Region APAC.
 --
--- CAN:     Retail Banking silver and gold tables, APAC rows only.
--- MASKED:  Names and dates of birth hashed; email, phone, government IDs and
---          financial accounts REDACTED.
--- CANNOT:  Other business units (e.g. Insurance), EMEA or AMER rows, or
---          bronze (raw) tables.
+-- CAN:     Hospitals silver and gold tables, APAC rows only.
+-- MASKED:  Names and dates of birth hashed; email, phone and financial
+--          accounts REDACTED; diagnoses hidden.
+-- CANNOT:  Other business units (e.g. Health Insurance), EMEA or AMER rows,
+--          or bronze (raw) tables.
 --
--- Access follows his BusinessUnit attribute (DEMO-102): change it in
--- locals.tf, for example to Hospitals, and his access moves with it.
--- Policies: subscription-business-unit-retail-banking, data-row-region,
--- data-mask-names-dob, data-mask-sensitive-pii.
--- Run signed in as Brian's service principal.
+-- Access follows his BusinessUnit attribute (DEMO.md): change it in
+-- locals.tf, for example to Dental, and his access moves with it.
+-- Policies: subscription-business-unit-hospitals, data-row-region,
+-- data-mask-names-dob, data-mask-sensitive-pii, data-mask-health.
+-- Run signed in to Snowflake as Brian.
 -- ============================================================================
 
-USE CATALOG stu_catalog;
+USE DATABASE OPERATIONAL;
 
---SHOW WHO I AM
-WITH personas (application_id, display_name) AS (
-  VALUES
-    ('0c3870ce-30b2-4e38-b1aa-599f9b6d98d6', 'Cassandra Lee (Analytics, APAC)'),
-    ('06567237-b83f-4efc-a3bf-a2a8fc98d2fc', 'Brian Walsh (Manager, APAC)'),
-    ('bfdf98f1-a851-45f7-bf0d-9a5b549460cb', 'Alice Morgan (CEO)')
-)
-SELECT
-  current_user() AS principal,
-  COALESCE(p.display_name, current_user()) AS display_name
-FROM (SELECT 1) AS me
-LEFT JOIN personas p ON p.application_id = current_user();
+-- WHO AM I
+SELECT CURRENT_USER() AS snowflake_user, CURRENT_ROLE() AS role;
 
-
--- CAN ACCESS - RETAIL BANKING BUT ONLY FOR APAC
-SELECT txn_date, branch_name, region, total_deposits_aud
-FROM retail_banking.gold_daily_deposits
-ORDER BY txn_date DESC
+-- CAN ACCESS: HOSPITALS, APAC ONLY
+SELECT admit_date, hospital_name, region, admissions, emergency_admissions
+FROM hospitals.gold_daily_admissions
+ORDER BY admit_date DESC
 LIMIT 10;
 
--- CANNOT ACCESS - INSURANCE
-SELECT product_code, region, loss_ratio_pct
-FROM insurance.gold_loss_ratio
-ORDER BY loss_ratio_pct DESC;
+-- NO ROWS: HOSPITALS OUTSIDE APAC
+SELECT admit_date, hospital_name, region, admissions
+FROM hospitals.gold_daily_admissions
+WHERE region = 'EMEA'
+LIMIT 10;
 
-
--- CANNOT ACCESS - RETAIL BANKING BUT ONLY FOR APAC
-SELECT txn_date, branch_name, region, total_deposits_aud
-FROM retail_banking.gold_daily_deposits
-WHERE REGION = 'EMEA'
-ORDER BY txn_date DESC
+-- FAILS: HEALTH INSURANCE (his old business unit)
+SELECT service_month, claim_type, region, benefits_paid_aud
+FROM health_insurance.gold_claims_monthly
 LIMIT 10;

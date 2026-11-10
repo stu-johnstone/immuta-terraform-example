@@ -8,10 +8,15 @@ insurance**.
 | File | Platform | Contains |
 |---|---|---|
 | [`databricks/harbourstone_financial.sql`](databricks/harbourstone_financial.sql) | Databricks | Your catalog (for example `harbourstone`): schemas `retail_banking`, `commercial_banking`, `insurance` |
+| [`snowflake/harbourstone_financial.sql`](snowflake/harbourstone_financial.sql) | Snowflake | Your database: schemas `retail_banking`, `commercial_banking`, `insurance` |
+| [`redshift/harbourstone_financial.sql`](redshift/harbourstone_financial.sql) | Redshift | Database `harbourstone`: schemas `retail_banking`, `commercial_banking`, `insurance` |
+| [`bigquery/harbourstone_financial_retail_banking.sql`](bigquery/harbourstone_financial_retail_banking.sql), [`..._commercial_banking.sql`](bigquery/harbourstone_financial_commercial_banking.sql), [`..._insurance.sql`](bigquery/harbourstone_financial_insurance.sql) | BigQuery | Datasets `retail_banking`, `commercial_banking`, `insurance` |
 | [`redshift/harbourstone_hr.sql`](redshift/harbourstone_hr.sql) | Redshift | Schema `harbourstone` in database `hr` |
 | [`bigquery/harbourstone_marketing.sql`](bigquery/harbourstone_marketing.sql) | BigQuery | Dataset `harbourstone_marketing` |
 
-See the [data README](../README.md) for how to run the files, the medallion
+The operational data (the three businesses) is the same on every platform;
+load it on whichever one you are demonstrating. See the
+[data README](../README.md) for how to run the files, the medallion
 layers and regions.
 
 ## How the data connects

@@ -39,14 +39,13 @@ data "immuta_domain_data_sources" "data_products" {
   # domain once the tags and assignments exist.
   depends_on = [
     immuta_domain_dynamic_assignment.assignments,
-    immuta_data_object_tag.harbourstone,
     immuta_data_object_tag.vitalis,
   ]
 }
 
 # The data product's tables: the domain's data sources whose names end in one
 # of its table names, for example
-# "databricks"."stu_catalog"."insurance"."gold_loss_ratio".
+# "snowflake"."OPERATIONAL"."DENTAL"."GOLD_CLINIC_DAILY".
 locals {
   data_product_data_sources = {
     for key, product in local.managed_data_products : key => [

@@ -1,4 +1,4 @@
-# Vitalis: users whose BusinessUnit attribute is Health Insurance get that business's
+# Brian: users whose BusinessUnit attribute is Health Insurance get that business's
 # curated (silver and gold) tables: members, policies and claims. When the attribute
 # changes, access changes with it; the policy does not.
 name: Health Insurance business unit access

@@ -13,25 +13,30 @@ Everything here is made up. See [Is the data safe?](#is-the-data-safe).
 | Company | Industry | Businesses (schemas) | Status |
 |---|---|---|---|
 | [Harbourstone Financial Group](harbourstone_financial/README.md) | Financial Services | retail_banking, commercial_banking, insurance | Done |
-| Northgrid Utilities | Utilities | energy, water, communications | Planned |
 | [Vitalis Health Group](vitalis_health/README.md) | Health | health_insurance, hospitals, dental | Done |
-| [Forgeline Industries](forgeline_industries/README.md) | Manufacturing | production, supply_chain, quality | Done |
 
 ## Where the data lives
 
-Data is split by kind, so only four connectors are needed:
+Each company's operational data (one schema per business) is written for all
+four platforms, so either company can be demonstrated on any of them. The
+Terraform example uses Vitalis on Snowflake; the other platforms are there
+to try the commented-out connections in `connections.tf`.
 
-| Platform | Data | Layout |
+| Platform | Operational data | HR and marketing |
 |---|---|---|
-| Databricks | Financial Services and Utilities operational data | a catalog you choose per company, schema per business |
-| Snowflake | Health and Manufacturing operational data | a database you choose per company, schema per business |
-| Redshift | HR for every company | database `hr`, schema per company |
-| BigQuery | Marketing for every company | dataset `<company>_marketing` |
+| Databricks | a catalog you choose, schema per business | |
+| Snowflake | a database you choose, schema per business | |
+| Redshift | database `<company>`, schema per business | HR for every company: database `hr`, schema per company |
+| BigQuery | dataset per business, one file each | Marketing for every company: dataset `<company>_marketing` |
 
 For example, `<your catalog>.commercial_banking.gold_risk_profile` (Databricks),
 `<your database>.hospitals.gold_patient_journey` (Snowflake),
+`vitalis.dental.gold_clinic_daily` (Redshift),
 `hr.harbourstone.silver_employees` (Redshift) and
 `harbourstone_marketing.gold_campaign_performance` (BigQuery).
+
+Schema names are the same on every platform, and different between
+companies, so both companies can be loaded side by side.
 
 ## Folder layout
 
@@ -41,9 +46,12 @@ data/
 ├── generator/                     # Python generator (uv) and its tests
 └── <company>/
     ├── README.md                  # The business, its tables and sample questions
-    ├── <platform>/<company>.sql   # Operational data (Databricks or Snowflake)
-    ├── redshift/<company>_hr.sql
-    └── bigquery/<company>_marketing.sql
+    ├── databricks/<company>.sql             # Operational data
+    ├── snowflake/<company>.sql              # Operational data
+    ├── redshift/<company>.sql               # Operational data
+    ├── redshift/<company>_hr.sql            # HR
+    ├── bigquery/<company>_<business>.sql    # Operational data, one per business
+    └── bigquery/<company>_marketing.sql     # Marketing
 ```
 
 Each `.sql` file is self-contained: paste it into the platform's SQL editor
@@ -56,10 +64,10 @@ table.
 |---|---|
 | Databricks | Needs Unity Catalog. Select your own catalog first (the catalog picker in the SQL editor or DBeaver, or `USE CATALOG <your catalog>;`), so it works in a shared workspace. The script stops if `main`, `workspace`, `hive_metastore`, `system` or `samples` is selected. |
 | Snowflake | Select your own database first (the database picker in the worksheet or DBeaver, or `USE DATABASE <your database>;`), so it works in a shared account, and select a warehouse. The role needs to create schemas in that database. Snowflake stops the script if no database is selected. |
-| Redshift | Run `CREATE DATABASE hr;` once, then connect to `hr` and run the file. |
-| BigQuery | Select the project in the console. Datasets are created in the project's default location. |
+| Redshift | Create the database once (`CREATE DATABASE hr;` for HR, `CREATE DATABASE <company>;`, for example `vitalis`, for operational data), then connect to it and run the file. |
+| BigQuery | Select the project in the console. Datasets are created in the project's default location. BigQuery rejects scripts over about 1 MB, so operational data is one file per business; run all three. |
 
-The Databricks file for a company is about 1.3 MB, which a browser editor
+An operational data file is about 1.3 to 1.7 MB, which a browser editor
 may struggle to paste. A desktop SQL client such as
 [DBeaver](https://dbeaver.io) (free Community edition) is easier: it connects
 to all four platforms, opens the file and runs it statement by statement

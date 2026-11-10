@@ -1,4 +1,4 @@
-# Vitalis: users whose BusinessUnit attribute is Hospitals get that business's
+# Brian: users whose BusinessUnit attribute is Hospitals get that business's
 # curated (silver and gold) tables: patients and admissions. When the attribute
 # changes, access changes with it; the policy does not.
 name: Hospitals business unit access

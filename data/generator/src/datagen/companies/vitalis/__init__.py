@@ -1,11 +1,11 @@
 """Vitalis Health Group: private health insurance, private hospitals and
 dental clinics. Head office Melbourne, with hospitals and clinics in New
-Zealand and Singapore. Operational data is on Snowflake."""
+Zealand and Singapore."""
 
 from __future__ import annotations
 
 from ... import hr, marketing
-from ...common import Company
+from ...common import Company, operational_scripts
 from ...model import Script
 
 COMPANY = Company(
@@ -95,16 +95,11 @@ def age_band_sql(age: str) -> str:
 def scripts() -> list[Script]:
     from . import dental, health_insurance, hospitals
 
-    operational = Script(
-        path=f"{COMPANY.folder}/snowflake/{COMPANY.folder}.sql",
-        title=COMPANY.name,
-        description=(
-            "Private health insurance, private hospital and dental clinic data for Vitalis Health "
-            "Group, headquartered in Melbourne with hospitals and clinics in New Zealand and "
-            "Singapore. One schema per business, each with bronze, silver and gold tables."
-        ),
-        platform="snowflake",
-        container=COMPANY.key,
-        schemas=[health_insurance.schema(), hospitals.schema(), dental.schema()],
+    operational = operational_scripts(
+        COMPANY,
+        "Private health insurance, private hospital and dental clinic data for Vitalis Health "
+        "Group, headquartered in Melbourne with hospitals and clinics in New Zealand and "
+        "Singapore. One schema per business, each with bronze, silver and gold tables.",
+        [health_insurance.schema(), hospitals.schema(), dental.schema()],
     )
-    return [operational, hr.script(COMPANY), marketing.script(COMPANY)]
+    return [*operational, hr.script(COMPANY), marketing.script(COMPANY)]

@@ -685,7 +685,7 @@ SELECT
   region,
   COUNT(*) AS alerts,
   COUNT(DISTINCT customer_id) AS customers,
-  ROUND(AVG(CAST(risk_score AS {s.d.type('decimal(6,2)')})), 1) AS avg_risk_score,
+  ROUND(AVG(CAST(risk_score AS {s.d.cast_type('decimal(6,2)')})), 1) AS avg_risk_score,
   SUM(txn_amount_aud) AS total_txn_amount_aud
 FROM {s.ref('silver_aml_alerts')}
 GROUP BY 1, 2, 3, 4, 5"""
