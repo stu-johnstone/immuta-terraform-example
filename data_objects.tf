@@ -18,9 +18,11 @@ resource "immuta_data_object_settings" "snowflake_operational" {
 }
 
 locals {
-  # Vitalis Health schemas, keyed by business unit (e.g. "dental"), and gold
-  # tables, keyed "<business unit>.<table>" (e.g. "dental.GOLD_CLINIC_DAILY"),
-  # with the tag (a key from local.tags) each one gets.
+  # Vitalis Health schemas, keyed by business unit (e.g. "dental"), and silver
+  # and gold tables, keyed "<business unit>.<table>" (e.g.
+  # "dental.GOLD_CLINIC_DAILY"), with the tag (a key from local.tags) each one
+  # gets. Each table gets exactly one sensitivity tag, so it matches at most one
+  # subscription policy.
   vitalis_data_object_tags = merge(
     {
       for key, unit in local.vitalis_business_units : key => {
@@ -31,11 +33,11 @@ locals {
     {
       for table in flatten([
         for key, unit in local.vitalis_business_units : [
-          for name in unit.gold_tables : { key = key, schema = unit.schema, name = name }
+          for name, level in unit.sensitivity : { key = key, schema = unit.schema, name = name, level = level }
         ]
         ]) : "${table.key}.${table.name}" => {
         path = [var.snowflake_database, table.schema, table.name]
-        tag  = "gold"
+        tag  = "sensitivity_${table.level}"
       }
     },
   )

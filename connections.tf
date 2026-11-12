@@ -298,3 +298,80 @@ resource "immuta_connection" "connections" {
   #  prevent_destroy = true
   #}
 }
+
+# Entra ID identity connection (UAC) -------------------------------------------
+#
+# Immuta crawls the Entra groups whose display name starts with group_prefix,
+# and grants access by adding and removing users in them through Microsoft
+# Graph. Not a data platform, so it registers no data objects and is not in
+# local.connections. Named uac_ to tell it apart from Entra SSO, which is
+# set up in Immuta, not here. Managed only when var.uac_entra is set.
+
+variable "uac_entra" {
+  description = "Entra ID identity connection (UAC) settings. Leave unset to manage no Entra connection."
+  type = object({
+    # Directory (tenant) ID of the Entra tenant.
+    tenant_id = string
+    # Application (client) ID of the app registration Immuta signs in with.
+    # It needs the Microsoft Graph application permissions to read groups and
+    # manage their members.
+    client_id = string
+    # Only groups whose display name starts with this are crawled; "" crawls
+    # every group in the tenant.
+    group_prefix = optional(string, "IMMUTA_")
+  })
+  default = null
+}
+
+# export TF_VAR_uac_entra_client_secret="..."
+variable "uac_entra_client_secret" {
+  description = "Client secret of the Entra app registration Immuta signs in with."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+# Requires the APPLICATION_ADMIN permission. Every setting is updated in
+# place; destroying the connection deletes the groups crawled through it.
+resource "immuta_connection" "uac_entra" {
+  count = var.uac_entra == null ? 0 : 1
+
+  connection_key = "uac_entra"
+  technology     = "Entra"
+  configuration = jsonencode({
+    clientConfiguration = {
+      directoryTenantId    = var.uac_entra.tenant_id
+      immutaResourcePrefix = var.uac_entra.group_prefix
+    }
+    # Only the prefix filter is supported, and it takes no configuration.
+    # Both keys are top-level: Immuta rejects them in clientConfiguration.
+    objectSyncFilterType          = "prefix"
+    objectSyncFilterConfiguration = {}
+    dataObjectSync = {
+      enabled   = true
+      startTime = 0
+      schedule  = "EVERY_24_HOURS"
+    }
+    syncOnCreate = true
+  })
+
+  # OAuth client credentials (client secret) against the tenant's Microsoft
+  # identity platform token endpoint, for Microsoft Graph.
+  credential = jsonencode({
+    authenticationType = "OAuthWithSecret"
+    clientId           = var.uac_entra.client_id
+    authorityUrl       = "https://login.microsoftonline.com/${var.uac_entra.tenant_id}/oauth2/v2.0/token"
+    scope              = "https://graph.microsoft.com/.default"
+    clientSecret       = var.uac_entra_client_secret
+  })
+
+  lifecycle {
+    precondition {
+      condition     = coalesce(var.uac_entra_client_secret, "") != ""
+      error_message = "var.uac_entra is set but the Entra client secret is not: export TF_VAR_uac_entra_client_secret."
+    }
+
+    # Uncomment to guard against deleting the crawled groups.
+    #prevent_destroy = true
+  }
+}

@@ -1,0 +1,24 @@
+# Public tables: business figures and reference lists (sensitivity in
+# locals.tf). Granted automatically to users whose BusinessUnit attribute
+# matches the table's "Business Unit" tag, so anyone in Dental sees only
+# Dental, and to Executives, who see every business.
+#
+# Also grants the platform access securable (the Analytics Entra group,
+# entra_groups.tf), which is tagged Public in every business unit, so
+# everyone gets it.
+#
+# Each table has one Sensitivity tag, and each subscription policy matches
+# different tags, so no two subscription policies match the same table.
+# data-row-region.yaml limits the rows to the user's Region.
+name: Public access
+policyKey: subscription public
+type: subscription
+actions:
+  type: entitlements
+  advanced: "@hasTagAsAttribute('BusinessUnit', 'dataSource') OR @isInGroups('Executives')"
+  automaticSubscription: true
+  allowDiscovery: false
+  description: Analytics platform access, and business figures and reference lists for your own business unit.
+circumstances:
+  - type: tags
+    tag: Sensitivity.Public

@@ -1,0 +1,28 @@
+# Sensitive tables: health information, such as diagnoses, identifiers and
+# medical alerts (sensitivity in locals.tf).
+#
+# A guardrail (type prevent): it grants nothing. Access comes from an approved
+# data product request in the Request app, and this policy prevents it for
+# anyone without Clearance Sensitive. Masking still applies once granted;
+# unmasking is a separate masking exception request.
+#
+# Immuta requires a guardrail's entitlements to use operator all, with no
+# advanced rule, so it cannot filter by business unit or exempt Executives:
+# data products are per domain, and Executives hold Clearance Sensitive.
+name: Sensitive access
+policyKey: subscription sensitive
+type: subscription
+actions:
+  type: prevent
+  entitlements:
+    operator: all
+    attributes:
+      - name: Clearance
+        value: Sensitive
+  automaticSubscription: false
+  allowDiscovery: false
+  shareResponsibility: false
+  description: Health information is only for users with Clearance Sensitive, through an approved request.
+circumstances:
+  - type: tags
+    tag: Sensitivity.Sensitive

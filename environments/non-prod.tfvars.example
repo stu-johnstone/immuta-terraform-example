@@ -24,6 +24,14 @@ snowflake_username  = "IMMUTA_SYSTEM_USER"
 # data/README.md). Case-sensitive. Defaults to "OPERATIONAL".
 # snowflake_database = "OPERATIONAL"
 
+# Entra ID identity connection (UAC). Leave unset for none. The client secret
+# comes from TF_VAR_uac_entra_client_secret.
+# uac_entra = {
+#   tenant_id    = "00000000-0000-0000-0000-000000000000"
+#   client_id    = "00000000-0000-0000-0000-000000000000"
+#   group_prefix = "IMMUTA_"  # the default; "" crawls every group
+# }
+
 # Other platforms, for the connections commented out in connections.tf.
 # Their secrets come from TF_VAR_databricks_token and TF_VAR_redshift_password.
 # databricks_host = "dbc-00000000-0000.cloud.databricks.com"

@@ -9,25 +9,69 @@ locals {
   # Vitalis Health's businesses: one Snowflake schema each (in
   # var.snowflake_database). Each schema is tagged with `tag` (a key from
   # local.tags), which business unit subscription policies and domains match
-  # on, and each gold table is tagged "Data Layer.Gold" for executive insights.
-  # Snowflake names are upper case.
+  # on. `gold_tables` make up the business unit's data product.
+  #
+  # `sensitivity` gives every silver and gold table exactly one level, applied
+  # as the tag "Sensitivity.<Level>" (data_objects.tf):
+  #   public     business figures and reference lists      automatic
+  #   secure     customers and operations (PII masked)     automatic
+  #   sensitive  health information: diagnoses, identifiers,
+  #              medical alerts                            request, guardrail
+  #   secret     free-text notes and controlled drugs      request, guardrail
+  # A user's Clearance lists every level they hold (Secure, Sensitive, Secret).
+  # See policies/subscription-*.yaml. Bronze tables are not tagged, so no
+  # policy grants them. Snowflake names are upper case.
   vitalis_business_units = {
     health_insurance = {
       schema      = "HEALTH_INSURANCE"
       tag         = "bu_health_insurance"
       gold_tables = ["GOLD_CLAIMS_MONTHLY", "GOLD_COVER_MIX", "GOLD_MEMBER_360"]
+
+      sensitivity = {
+        GOLD_CLAIMS_MONTHLY        = "public"
+        GOLD_COVER_MIX             = "public"
+        SILVER_PROVIDERS           = "public"
+        GOLD_MEMBER_360            = "secure"
+        SILVER_MEMBERS             = "secure"
+        SILVER_POLICIES            = "secure"
+        SILVER_CLAIMS              = "sensitive"
+        SILVER_MEMBER_INTERACTIONS = "secret"
+      }
     }
 
     hospitals = {
       schema      = "HOSPITALS"
       tag         = "bu_hospitals"
       gold_tables = ["GOLD_DAILY_ADMISSIONS", "GOLD_HOSPITAL_CENSUS", "GOLD_LENGTH_OF_STAY", "GOLD_PATIENT_JOURNEY"]
+
+      sensitivity = {
+        GOLD_DAILY_ADMISSIONS    = "public"
+        GOLD_HOSPITAL_CENSUS     = "public"
+        GOLD_LENGTH_OF_STAY      = "public"
+        SILVER_HOSPITALS         = "public"
+        SILVER_PATIENTS          = "sensitive"
+        SILVER_ADMISSIONS        = "sensitive"
+        GOLD_PATIENT_JOURNEY     = "sensitive"
+        SILVER_CLINICAL_NOTES    = "secret"
+        SILVER_MEDICATION_ORDERS = "secret"
+      }
     }
 
     dental = {
       schema      = "DENTAL"
       tag         = "bu_dental"
       gold_tables = ["GOLD_CLINIC_DAILY", "GOLD_PATIENT_RECALL", "GOLD_TREATMENT_MIX"]
+
+      sensitivity = {
+        GOLD_CLINIC_DAILY      = "public"
+        GOLD_TREATMENT_MIX     = "public"
+        SILVER_CLINICS         = "public"
+        SILVER_APPOINTMENTS    = "secure"
+        SILVER_TREATMENTS      = "secure"
+        SILVER_DENTAL_PATIENTS = "sensitive"
+        GOLD_PATIENT_RECALL    = "sensitive"
+        SILVER_DENTAL_NOTES    = "secret"
+      }
     }
   }
 
@@ -117,7 +161,12 @@ locals {
     bu_health_insurance = "Business Unit.Health Insurance"
     bu_hospitals        = "Business Unit.Hospitals"
     bu_dental           = "Business Unit.Dental"
-    gold                = "Data Layer.Gold"
+
+    # One per table, from vitalis_business_units sensitivity.
+    sensitivity_public    = "Sensitivity.Public"
+    sensitivity_secure    = "Sensitivity.Secure"
+    sensitivity_sensitive = "Sensitivity.Sensitive"
+    sensitivity_secret    = "Sensitivity.Secret"
 
     # Used by the HR framework.
     employee_name          = "Discovered.Employee Name"
@@ -253,7 +302,9 @@ locals {
   # The people in DEMO.md. In the demo their attributes come from Entra; here
   # they are set directly so the story can be replayed with Terraform.
   users = {
-    # New analytics employee. The Analytics group gives her baseline access;
+    # New analytics employee. Her BusinessUnit values give her the public
+    # tables of every business, and Clearance Secure their secure tables;
+    # Clearance Sensitive lets her request health information;
     # her Region limits the rows she sees, and PII is masked.
     cassandra = {
       user_id     = "stu.johnstone+cassandra.lee@immuta.com"
@@ -263,7 +314,9 @@ locals {
 
       # Attribute name => list of values.
       attributes = {
-        Region = ["APAC"]
+        BusinessUnit = ["Dental", "Health Insurance", "Hospitals"]
+        Clearance    = ["Secure", "Sensitive"]
+        Region       = ["APAC"]
 
         # Brian's approval of unmasked names and dates of birth (DEMO.md):
         # uncomment when her request is approved. Until then all PII is
@@ -282,12 +335,14 @@ locals {
 
       attributes = {
         BusinessUnit = ["Hospitals"]
+        Clearance    = ["Secure", "Sensitive"]
         Region       = ["APAC"]
       }
     }
 
-    # CEO. The Executives group entitles her to gold (business insight)
-    # tables only, with no standing access to raw data.
+    # CEO. The Executives group entitles her to the public and secure tables
+    # of every business, with no standing access to person-level data;
+    # Clearance Sensitive lets her be granted health information on request.
     alice = {
       user_id     = "stu.johnstone+alice.morgan@immuta.com"
       name        = "Alice Morgan"
@@ -295,7 +350,8 @@ locals {
       permissions = []
 
       attributes = {
-        Region = ["APAC", "EMEA", "AMER"]
+        Clearance = ["Sensitive"]
+        Region    = ["APAC", "EMEA", "AMER"]
       }
     }
   }

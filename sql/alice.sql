@@ -2,12 +2,15 @@
 -- Alice Morgan: CEO
 -- Executives group; Region APAC, EMEA and AMER.
 --
--- CAN:     Gold (business insight) tables in every business unit, all regions.
+-- CAN:     Public and Secure tables in every business unit, all regions.
 -- MASKED:  Names and dates of birth hashed; email, phone and financial
 --          accounts REDACTED; diagnoses hidden.
--- CANNOT:  Silver or bronze (raw) tables.
+-- CANNOT:  Sensitive and Secret tables (requested instead), or bronze (raw)
+--          tables.
 --
--- Policies: subscription-executive-insights, data-row-region,
+-- Policies: subscription-public, subscription-secure,
+-- subscription-sensitive and -secret (on request),
+-- data-row-region,
 -- data-mask-names-dob, data-mask-sensitive-pii, data-mask-health.
 -- Run signed in to Snowflake as Alice.
 -- ============================================================================

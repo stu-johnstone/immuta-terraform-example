@@ -22,24 +22,37 @@ The example manages common Immuta resources:
 - Classification frameworks (tag sensitivity and classification rules)
 - A Snowflake connection, with Databricks, Redshift and Google BigQuery
   connections commented out in `connections.tf` to show how they are added
+- An optional Entra ID identity connection (UAC), through which Immuta grants
+  access by managing Entra group membership
 - Data object settings and tags on the registered Vitalis Health data
 - Dynamic domain assignment by tag
 - Data and subscription policies, one YAML file each in `policies/`; the
-  subscription policies are scoped to domains, the data policies are global
+  data policies are global, and no two subscription policies match the same
+  table or Entra group securable (see Subscription policies below)
 
 The users, groups, tags and policies implement the demo in `DEMO.md`, using
 the Vitalis Health data (Health Insurance, Hospitals and Dental), loaded into
 Snowflake (see `data/README.md`). Each business is its own domain and data
 product.
 
-- **Cassandra** (Analytics group, `Region` APAC) gets the curated tables,
-  only the APAC rows, with PII masked. Uncommenting her `PII Access`
+- Every silver and gold table has one sensitivity level (`sensitivity` in
+  `locals.tf`): Public (business figures and reference lists), Secure
+  (customers and operations), Sensitive (health information) or Secret
+  (free-text notes and controlled drugs). Users see the Public tables of their
+  `BusinessUnit`, and its Secure tables with `Clearance` Secure. Sensitive and
+  Secret tables are granted only through an approved request, and guardrail
+  policies (`subscription-sensitive.yaml`, `subscription-secret.yaml`, type
+  `prevent`) limit who a request can be granted for.
+- **Cassandra** (Analytics group, every `BusinessUnit`, `Clearance` Secure
+  and Sensitive, `Region` APAC) gets the Public and Secure tables of every business, only
+  the APAC rows, with PII masked. Uncommenting her `PII Access`
   attribute in `locals.tf` plays Brian's approval of unmasked names and
   dates of birth.
-- **Brian** gets the tables of his `BusinessUnit`. Change it from
-  `Health Insurance` to `Hospitals` in `locals.tf` and apply: his access
-  changes, the policies do not.
-- **Alice** (Executives group) gets the gold tables only, with PII masked.
+- **Brian** (`Clearance` Secure and Sensitive) gets the Public and Secure tables of his
+  `BusinessUnit`. Change it from `Health Insurance` to `Hospitals` in
+  `locals.tf` and apply: his access changes, the policies do not.
+- **Alice** (Executives group) gets the Public and Secure tables of every
+  business, with PII masked.
 - **Data Stewards** (an existing SSO user, added by email in `locals.tf`) are
   exempt from the region row filter and see every row. PII is still masked.
 - Medicare numbers are hashed, and diagnoses and numbers in clinical notes
@@ -72,20 +85,21 @@ real Immuta users.
 
 | Entra user (display name, UPN) | Plays | Groups | Attributes |
 |---|---|---|---|
-| `[DEMO] Diana Shaw`, `demo-diana.shaw@<tenant domain>` | Cassandra (analyst) | `DEMO-Immuta-Analytics`, `DEMO-Immuta-Users` | `Region` APAC. Add `PII Access` "Names and Dates of Birth" when her request is approved |
-| `[DEMO] Ethan Brooks`, `demo-ethan.brooks@<tenant domain>` | Brian (manager) | `DEMO-Immuta-Users` | `BusinessUnit` Health Insurance (change to Hospitals during the demo), `Region` APAC |
-| `[DEMO] Fiona Grant`, `demo-fiona.grant@<tenant domain>` | Alice (CEO) | `DEMO-Immuta-Executives`, `DEMO-Immuta-Users` | `Region` APAC, EMEA and AMER |
+| `[DEMO] Diana Shaw`, `demo-diana.shaw@<tenant domain>` | Cassandra (analyst) | `DEMO-Immuta-Analytics`, `DEMO-Immuta-Users` | `BusinessUnit` Dental, Health Insurance and Hospitals, `Clearance` Secure and Sensitive, `Region` APAC. Add `PII Access` "Names and Dates of Birth" when her request is approved |
+| `[DEMO] Ethan Brooks`, `demo-ethan.brooks@<tenant domain>` | Brian (manager) | `DEMO-Immuta-Users` | `BusinessUnit` Health Insurance (change to Hospitals during the demo), `Clearance` Secure and Sensitive, `Region` APAC |
+| `[DEMO] Fiona Grant`, `demo-fiona.grant@<tenant domain>` | Alice (CEO) | `DEMO-Immuta-Executives`, `DEMO-Immuta-Users` | `Clearance` Sensitive, `Region` APAC, EMEA and AMER |
 
 - Set Ethan as Diana's manager. In the story, he approves her request.
 - Assign only `DEMO-Immuta-Users` to the Immuta enterprise application. Then
   provisioning and sign-in reach only the test users.
 - Attribute names must match the policies exactly: `Region`, `BusinessUnit`,
+  `Clearance`,
   `PII Access`. `Region` takes more than one value for Fiona. How the
   attributes reach Immuta depends on how the Entra integration is configured.
 - The subscription policies match the groups `Analytics` and `Executives` by
   name. They do not match `DEMO-Immuta-Analytics` or `DEMO-Immuta-Executives`
-  until those group names are added to `policies/subscription-analytics.yaml`
-  and `policies/subscription-executive-insights.yaml`. Attribute-based
+  until those group names are added to the subscription policies in
+  `policies/` that list `Analytics` or `Executives`. Attribute-based
   policies (region, business unit, PII access) apply to the Entra users as
   they are.
 
@@ -130,6 +144,56 @@ Set `snowflake_database` there if the Vitalis data is not in the
 Before applying, create the Immuta user in Snowflake with the connection's
 setup script (a user with a key pair, a role and a warehouse), and create the
 key pair as described below.
+
+### Entra ID identity connection (UAC)
+
+Set `uac_entra` in `environments/<environment>.tfvars` to manage an Entra ID
+connection, and the app registration's client secret in the environment:
+
+    export TF_VAR_uac_entra_client_secret="..."
+
+Immuta crawls the groups whose display name starts with `group_prefix`
+(`IMMUTA_` by default; `""` crawls every group in the tenant) and grants
+access by adding and removing users in them. The app registration needs the
+Microsoft Graph application permissions to read groups and manage their
+members. Leave `uac_entra` unset to manage no Entra connection.
+
+### Entra groups (UAC)
+
+`entra_groups.tf` creates the `entra_groups` Custom connection with one
+securable per Entra group in `local.entra_groups`, named
+`Entra Group <name>`, and binds each group to its securable. When a user is
+granted a securable, Immuta adds them to the Entra group, and removes them
+when access is revoked. The groups must exist and start with `group_prefix`;
+the lookup waits up to 10 minutes for the Entra connection to crawl them. A
+group can be bound to only one securable. Managed only when `uac_entra` is
+set. Securables cannot be added to data products. The Analytics securable
+stands in for platform access: it is tagged `Sensitivity.Public` and with
+every business unit, so `subscription-public.yaml` grants it to everyone.
+
+### Subscription policies
+
+No two subscription policies match the same table or securable, so Immuta
+never merges policies on one object. Users see only their own business; only
+Executives see every business:
+
+| Policy (`policies/`) | Matches | Who (any of) |
+|---|---|---|
+| `subscription-public.yaml` | Tagged `Sensitivity.Public`, including the platform access securable (Entra Group Analytics), which is tagged Public in every business unit | Executives, or `BusinessUnit` matching the `Business Unit` tag |
+| `subscription-secure.yaml` | Tagged `Sensitivity.Secure` | Executives, or `BusinessUnit` matching the table's `Business Unit` tag and `Clearance` Secure |
+| `subscription-sensitive.yaml` | Tagged `Sensitivity.Sensitive` | Guardrail: grants nothing; an approved request can grant only users with `Clearance` Sensitive |
+| `subscription-secret.yaml` | Tagged `Sensitivity.Secret` | Guardrail: grants nothing; an approved request can grant only users with `Clearance` Secret |
+
+Each table gets one `Sensitivity.*` tag (`sensitivity` in `locals.tf`). The
+Sensitive and Secret policies are guardrails (subscription type `prevent`):
+they grant nothing, and prevent a data product request being granted for
+anyone without the `Clearance`. Immuta requires a guardrail's entitlements to
+use operator `all` with no advanced rule, so they cannot filter by business
+unit: data products are per domain instead. Bronze tables are not
+tagged and match no subscription policy. Masking still
+applies after a request is approved; unmasking is a separate masking
+exception request. Keep this rule when adding a policy: give it a tag no
+other subscription policy matches.
 
 ### Other platforms
 

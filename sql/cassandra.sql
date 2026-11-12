@@ -1,15 +1,19 @@
 -- ============================================================================
 -- Cassandra Lee: Analyst
--- Analytics group; Region APAC.
+-- Analytics group; BusinessUnit Dental, Health Insurance and Hospitals;
+-- Clearance Secure and Sensitive; Region APAC.
 --
--- CAN:     Silver and gold tables in every business unit, APAC rows only.
+-- CAN:     Public and Secure tables in every business unit, APAC rows only.
 -- MASKED:  Names and dates of birth hashed; email, phone and financial
 --          accounts REDACTED; Medicare numbers and health identifiers
 --          hashed; diagnoses hidden. Once Brian approves her request
 --          (DEMO.md), names and dates of birth are shown in the clear.
--- CANNOT:  Bronze (raw) tables, or EMEA and AMER rows.
+-- CANNOT:  Sensitive and Secret tables (requested instead), bronze (raw)
+--          tables, or EMEA and AMER rows.
 --
--- Policies: subscription-analytics, data-row-region, data-mask-names-dob,
+-- Policies: subscription-public, subscription-secure,
+-- subscription-sensitive and -secret (on request),
+-- data-row-region, data-mask-names-dob,
 -- data-mask-sensitive-pii, data-mask-health.
 -- Run signed in to Snowflake as Cassandra.
 -- ============================================================================

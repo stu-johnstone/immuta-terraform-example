@@ -1,16 +1,19 @@
 -- ============================================================================
 -- Brian Walsh: Manager, Hospitals
--- BusinessUnit Hospitals; Region APAC.
+-- BusinessUnit Hospitals; Clearance Secure and Sensitive; Region APAC.
 --
--- CAN:     Hospitals silver and gold tables, APAC rows only.
+-- CAN:     Hospitals Public and Secure tables, APAC rows only.
 -- MASKED:  Names and dates of birth hashed; email, phone and financial
 --          accounts REDACTED; diagnoses hidden.
--- CANNOT:  Other business units (e.g. Health Insurance), EMEA or AMER rows,
---          or bronze (raw) tables.
+-- CANNOT:  Other business units (e.g. Health Insurance), Sensitive and
+--          Secret tables (requested instead), EMEA or AMER rows, or bronze
+--          (raw) tables.
 --
 -- Access follows his BusinessUnit attribute (DEMO.md): change it in
 -- locals.tf, for example to Dental, and his access moves with it.
--- Policies: subscription-business-unit-hospitals, data-row-region,
+-- Policies: subscription-public, subscription-secure,
+-- subscription-sensitive and -secret (on request),
+-- data-row-region,
 -- data-mask-names-dob, data-mask-sensitive-pii, data-mask-health.
 -- Run signed in to Snowflake as Brian.
 -- ============================================================================
