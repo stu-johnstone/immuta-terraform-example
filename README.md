@@ -29,6 +29,9 @@ The example manages common Immuta resources:
 - Data and subscription policies, one YAML file each in `policies/`; the
   data policies are global, and no two subscription policies match the same
   table or Entra group securable (see Subscription policies below)
+- One dynamic review flow, `review_flows/vitalis-flow.json`, used for the
+  access requests of every data product. Dynamic review flows must be
+  enabled on the tenant
 
 The users, groups, tags and policies implement the demo in `DEMO.md`, using
 the Vitalis Health data (Health Insurance, Hospitals and Dental), loaded into

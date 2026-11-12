@@ -79,3 +79,20 @@ resource "immuta_data_product" "data_products" {
 
   data_sources = local.data_product_data_sources[each.key]
 }
+
+# Every data product's access requests use the one dynamic review flow in
+# review_flows/vitalis-flow.json: requests of 5 days or less are approved,
+# longer ones go to human review. Its form node's requestFormId is templated
+# with the data product's request_form from locals.tf. Dynamic review flows
+# must be enabled on the tenant. A data product always has a review flow:
+# removing this resource leaves the last saved flow on the data product.
+resource "immuta_data_product_review_flow" "data_access" {
+  for_each = immuta_data_product.data_products
+
+  data_product_id = each.value.id
+  request_type    = "DATA_ACCESS"
+
+  review_flow = templatefile("${path.module}/review_flows/vitalis-flow.json", {
+    request_form_id = data.immuta_request_form.data_products[local.managed_data_products[each.key].request_form].id
+  })
+}
