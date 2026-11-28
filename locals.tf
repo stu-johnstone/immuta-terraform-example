@@ -343,15 +343,40 @@ locals {
     # CEO. The Executives group entitles her to the public and secure tables
     # of every business, with no standing access to person-level data;
     # Clearance Sensitive lets her be granted health information on request.
+    #
+    # She also plays the central data governance team in the federated
+    # governance demo (DEMO.md): GOVERNANCE lets her see and edit every
+    # domain, policy and data product. It grants no data access.
     alice = {
       user_id     = "stu.johnstone+alice.morgan@immuta.com"
       name        = "Alice Morgan"
       email       = "stu.johnstone+alice.morgan@immuta.com"
-      permissions = []
+      permissions = ["GOVERNANCE"]
 
       attributes = {
         Clearance = ["Sensitive"]
         Region    = ["APAC", "EMEA", "AMER"]
+      }
+    }
+
+    # On-behalf-of (OBO) demo user. No permissions, attributes or groups, so
+    # no policy grants him any table: anything he sees comes from an approved
+    # request.
+    #
+    # Granted tables are still row-filtered by Region
+    # (policies/data-row-region.yaml), and Sensitive tables can only be
+    # granted with Clearance Sensitive (policies/subscription-sensitive.yaml).
+    # Neither grants a table on its own: uncomment them when a request should
+    # return rows or cover Sensitive tables.
+    daniel = {
+      user_id     = "stu.johnstone+daniel.park@immuta.com"
+      name        = "Daniel Park"
+      email       = "stu.johnstone+daniel.park@immuta.com"
+      permissions = []
+
+      attributes = {
+        # Clearance = ["Sensitive"]
+        # Region    = ["APAC"]
       }
     }
   }
@@ -389,6 +414,29 @@ locals {
       name        = "Clinicians"
       description = "Vitalis treating clinicians"
       email       = "clinicians@example.com"
+      members     = []
+      attributes  = {}
+    }
+
+    # Hospitals care managers: diagnoses are revealed to them in Hospitals
+    # data only, by the Hospitals domain's own reveal policy
+    # (policies/domains/hospitals/data-reveal-diagnosis.yaml).
+    hospitals_care_managers = {
+      name        = "Hospitals Care Managers"
+      description = "Vitalis Hospitals care managers"
+      email       = "hospitals-care-managers@example.com"
+      members     = ["brian"]
+      attributes  = {}
+    }
+
+    # Health Insurance claims assessors: names and dates of birth are revealed
+    # to them in Health Insurance data only, by that domain's reveal policy
+    # (policies/domains/health_insurance/data-reveal-names-dob.yaml). No
+    # members: a second domain policy example, not used in the demo.
+    health_insurance_claims_assessors = {
+      name        = "Health Insurance Claims Assessors"
+      description = "Vitalis Health Insurance claims assessors"
+      email       = "health-insurance-claims-assessors@example.com"
       members     = []
       attributes  = {}
     }

@@ -9,6 +9,9 @@ VAR_FILE = environments/$(ENVIRONMENT).tfvars
 AUTO_APPROVE ?= false
 APPROVE_FLAG = $(if $(filter true,$(AUTO_APPROVE)),-auto-approve)
 
+# Secrets in .env (gitignored), if it exists, for the Terraform commands.
+LOAD_ENV = set -a; [ ! -f .env ] || . ./.env; set +a;
+
 init:
 	terraform init
 
@@ -23,13 +26,13 @@ workspace: init
 		terraform workspace new $(ENVIRONMENT)
 
 plan: workspace
-	TF_LOG_PROVIDER=DEBUG TF_LOG_PATH=./tf.log terraform plan -var-file=$(VAR_FILE)
+	$(LOAD_ENV) TF_LOG_PROVIDER=DEBUG TF_LOG_PATH=./tf.log terraform plan -var-file=$(VAR_FILE)
 
 apply: workspace
-	TF_LOG_PROVIDER=DEBUG TF_LOG_PATH=./tf.log terraform apply -var-file=$(VAR_FILE) $(APPROVE_FLAG)
+	$(LOAD_ENV) TF_LOG_PROVIDER=DEBUG TF_LOG_PATH=./tf.log terraform apply -var-file=$(VAR_FILE) $(APPROVE_FLAG)
 
 destroy: workspace
-	terraform destroy -var-file=$(VAR_FILE) $(APPROVE_FLAG)
+	$(LOAD_ENV) terraform destroy -var-file=$(VAR_FILE) $(APPROVE_FLAG)
 
 # Demo data (see data/README.md): regenerate the SQL files, and test them.
 DATAGEN = uv run --project data/generator

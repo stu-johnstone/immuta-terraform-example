@@ -17,7 +17,7 @@ data_owner_email = "data.owner@example.com"
 snowflake_host      = "abc12345.us-east-1.snowflakecomputing.com"
 snowflake_warehouse = "IMMUTA_WH"
 snowflake_role      = "IMMUTA_SYSTEM_ROLE"
-snowflake_username  = "IMMUTA_SYSTEM_USER"
+snowflake_username  = "IMMUTA_STU_DEMO"
 # snowflake_private_key_file = "~/.ssh/immuta_snowflake_key.p8"  # the default
 
 # Snowflake database the Vitalis Health demo data was loaded into (see

@@ -4,7 +4,9 @@
 --
 -- CAN:     Hospitals Public and Secure tables, APAC rows only.
 -- MASKED:  Names and dates of birth hashed; email, phone and financial
---          accounts REDACTED; diagnoses hidden.
+--          accounts REDACTED; diagnoses hidden, except in Hospitals data,
+--          where the Hospitals reveal policy shows them to Hospitals Care
+--          Managers (policies/domains/hospitals/data-reveal-diagnosis.yaml).
 -- CANNOT:  Other business units (e.g. Health Insurance), Sensitive and
 --          Secret tables (requested instead), EMEA or AMER rows, or bronze
 --          (raw) tables.
@@ -38,4 +40,13 @@ LIMIT 10;
 -- FAILS: HEALTH INSURANCE (his old business unit)
 SELECT service_month, claim_type, region, benefits_paid_aud
 FROM health_insurance.gold_claims_monthly
+LIMIT 10;
+
+-- REVEALED: HOSPITALS DIAGNOSES (federated governance, DEMO.md)
+-- Needs an approved request for Hospitals Insights first: the table is
+-- Sensitive. Expect real diagnoses (the Hospitals reveal policy), hashed
+-- names and redacted numbers in the notes (central policies).
+SELECT admission_id, first_name, last_name, primary_diagnosis_code,
+       diagnosis_description, latest_note, region
+FROM hospitals.gold_patient_journey
 LIMIT 10;

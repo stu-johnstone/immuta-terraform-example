@@ -29,6 +29,12 @@ The example manages common Immuta resources:
 - Data and subscription policies, one YAML file each in `policies/`; the
   data policies are global, and no two subscription policies match the same
   table or Entra group securable (see Subscription policies below)
+- Domain policies, owned by a domain's own governance team, in
+  `policies/domains/<domain>/` (federated governance, see `DEMO.md`): a
+  Hospitals reveal policy that unmasks diagnoses for Hospitals Care Managers
+  in Hospitals data only, and a Health Insurance one that unmasks names and
+  dates of birth for Health Insurance Claims Assessors (no members) in
+  Health Insurance data only
 - One dynamic review flow, `review_flows/vitalis-flow.json`, used for the
   access requests of every data product. Dynamic review flows must be
   enabled on the tenant
@@ -56,6 +62,9 @@ product.
   `locals.tf` and apply: his access changes, the policies do not.
 - **Alice** (Executives group) gets the Public and Secure tables of every
   business, with PII masked.
+- **Daniel** (no groups, permissions or attributes) gets no tables from any
+  policy. He is for the on-behalf-of (OBO) request demo: anything he sees
+  comes from an approved request.
 - **Data Stewards** (an existing SSO user, added by email in `locals.tf`) are
   exempt from the region row filter and see every row. PII is still masked.
 - Medicare numbers are hashed, and diagnoses and numbers in clinical notes
@@ -132,6 +141,10 @@ Data products use the Request app (formerly Marketplace) API, which takes an
 Immuta personal access token and the regional URL set as `request_app_url`:
 
     export IMMUTA_REQUEST_APP_TOKEN="..."
+
+The secrets in this README can instead go in a `.env` file in the repository
+root, which is gitignored, as shell lines like those above. `make plan`,
+`apply` and `destroy` source it.
 
 Non-secret settings you do not want to commit, such as the Immuta host, the
 Snowflake host, user, warehouse and role, and the email of the user who owns
@@ -290,6 +303,7 @@ No Terraform backend is configured; state is stored locally for simplicity.
     ├── data_objects.tf # Settings and tags on the Vitalis data objects
     ├── policies.tf     # Global policies, one per file in policies/
     ├── policies/       # Global policies in the Immuta V2 policy format (YAML)
+    │   └── domains/    # Domain policies, one directory per domain
     ├── environments/   # <environment>.tfvars settings (gitignored) and templates
     ├── users.tf        # Users and user attributes
     ├── groups.tf       # Groups, group attributes and memberships
