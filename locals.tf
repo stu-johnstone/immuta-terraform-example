@@ -364,10 +364,11 @@ locals {
     # request.
     #
     # Granted tables are still row-filtered by Region
-    # (policies/data-row-region.yaml), and Sensitive tables can only be
-    # granted with Clearance Sensitive (policies/subscription-sensitive.yaml).
-    # Neither grants a table on its own: uncomment them when a request should
-    # return rows or cover Sensitive tables.
+    # (policies/data-row-region.yaml): without a Region he would see the
+    # tables of an approved request but no rows. Sensitive tables can only be
+    # granted with Clearance Sensitive (policies/subscription-sensitive.yaml);
+    # uncomment it when a request should cover Sensitive tables. Neither
+    # attribute grants a table on its own.
     daniel = {
       user_id     = "stu.johnstone+daniel.park@immuta.com"
       name        = "Daniel Park"
@@ -376,7 +377,7 @@ locals {
 
       attributes = {
         # Clearance = ["Sensitive"]
-        # Region    = ["APAC"]
+        Region = ["APAC"]
       }
     }
   }
