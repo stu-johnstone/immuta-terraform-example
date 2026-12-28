@@ -1,0 +1,45 @@
+# E3, built on camera by Priya: names and emails are hashed, so they can still
+# be counted and joined, and card numbers show only their last four digits.
+# Members of Compliance (Casey) see every value in the clear.
+name: Mask customer PII
+policyKey: mask customer pii
+type: data
+actions:
+  - rules:
+      - type: Masking
+        exceptions:
+          operator: any
+          groups:
+            - Compliance
+        config:
+          fields:
+            - type: columnTags
+              columnTag: PII.Name
+            - type: columnTags
+              columnTag: PII.Email
+          maskingConfig:
+            type: Hash
+      - type: Masking
+        exceptions:
+          operator: any
+          groups:
+            - Compliance
+        config:
+          fields:
+            - type: columnTags
+              columnTag: PII.Card Number
+          maskingConfig:
+            # 4111222233331234 becomes XXXXXXXXXXXX1234. No lookaheads, which
+            # Snowflake's regex engine does not support.
+            type: Regular Expression
+            regex: '^\d{12}'
+            replacement: XXXXXXXXXXXX
+            global: false
+circumstanceOperator: any
+circumstances:
+  - type: columnTags
+    columnTag: PII.Name
+  - type: columnTags
+    columnTag: PII.Email
+  - type: columnTags
+    columnTag: PII.Card Number

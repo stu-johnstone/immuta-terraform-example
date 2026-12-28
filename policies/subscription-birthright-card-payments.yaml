@@ -1,0 +1,23 @@
+# E1, built on camera by Marcus in the Card Payments domain: members of Card
+# Payments Analysts get the card tables automatically. The guardrail still
+# applies, so Jordan is blocked until she has Training = Data Privacy.
+#
+# Also limited to data sources tagged Access.Birthright (the card tables only).
+# Without it the policy would cover the whole domain, including the fraud
+# tables added in E4, which nobody may have without a request (E4 and E6).
+name: "Card Payments analysts: birthright access"
+policyKey: card payments analysts birthright access
+type: subscription
+actions:
+  type: entitlements
+  advanced: "@isInGroups('Card Payments Analysts')"
+  automaticSubscription: true
+  allowDiscovery: false
+  description: Card transaction and customer data for the Card Payments team.
+circumstanceOperator: all
+circumstances:
+  - type: domains
+    domains:
+      - name: Card Payments
+  - type: tags
+    tag: Access.Birthright

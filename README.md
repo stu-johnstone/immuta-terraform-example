@@ -1,246 +1,112 @@
-# Immuta Terraform Provider Example
+# Immuta in Action: Meridian Bank demo
 
-Example Terraform configuration using the
+Terraform for the demo environment of the six-episode "Immuta in Action"
+series in [`scripts/`](scripts/), using the
 [`terraform-provider-immuta`](https://github.com/stu-johnstone/terraform-provider-immuta)
-provider.
+provider. The provider is currently private.
 
-The provider is currently private and this repository is intended as a simple,
-working example rather than a production deployment.
+All of Meridian Bank's data, card and fraud, is in Snowflake.
+Terraform sets up the users, groups, attributes, tags, connections and
+starting state for each episode, so you can record the episodes in order or
+jump to any one of them.
 
-## What this demonstrates
+## How episodes work
 
-The example manages common Immuta resources:
+Each episode builds some objects on camera, and later episodes start from
+them. Set `demo_episode` to the episode you are about to record. Terraform
+then creates that episode's pre-production checklist, including everything
+earlier episodes built on camera, and nothing the episode builds itself.
 
-- Domains
-- Users
-- Groups
-- Group memberships
-- User and group attributes
-- Tags
-- Identifiers (regex, column name regex and dictionary)
-- Copying reference identifiers into a domain
-- Classification frameworks (tag sensitivity and classification rules)
-- A Snowflake connection, with Databricks, Redshift and Google BigQuery
-  connections commented out in `connections.tf` to show how they are added
-- An optional Entra ID identity connection (UAC), through which Immuta grants
-  access by managing Entra group membership
-- Data object settings and tags on the registered Vitalis Health data
-- Dynamic domain assignment by tag
-- Data and subscription policies, one YAML file each in `policies/`; the
-  data policies are global, and no two subscription policies match the same
-  table or Entra group securable (see Subscription policies below)
-- Domain policies, owned by a domain's own governance team, in
-  `policies/domains/<domain>/` (federated governance, see `DEMO.md`): a
-  Hospitals reveal policy that unmasks diagnoses for Hospitals Care Managers
-  in Hospitals data only, and a Health Insurance one that unmasks names and
-  dates of birth for Health Insurance Claims Assessors (no members) in
-  Health Insurance data only
-- One dynamic review flow, `review_flows/vitalis-flow.json`, used for the
-  access requests of every data product. Dynamic review flows must be
-  enabled on the tenant
+| `demo_episode` | Terraform adds | Built on camera, so not managed |
+|---|---|---|
+| 1 | Users, groups, attributes, tags, identifiers, the Snowflake connection, table tags, the Agents policy (E6) | Card Payments domain, guardrail and birthright policies, Jordan's training |
+| 2 | Card Payments domain, the E1 guardrail and birthright policies, Jordan's training, Casey in Card Payments Analysts | Country row filter |
+| 3 | The E2 row filter | PII masking policy |
+| 4 | The E3 masking policy, fraud tables in the domain, the Fraud Signals data product with a simple review flow | The Fraud Signals review flow, which replaces the simple one |
+| 5 | Nothing new | Entra ID and Power BI connections, the dashboard policy |
+| 6 | Nothing new | Everything in the agent portal |
 
-The users, groups, tags and policies implement the demo in `DEMO.md`, using
-the Vitalis Health data (Health Insurance, Hospitals and Dental), loaded into
-Snowflake (see `data/README.md`). Each business is its own domain and data
-product.
+Set it in `environments/<environment>.tfvars`, or per command:
 
-- Every silver and gold table has one sensitivity level (`sensitivity` in
-  `locals.tf`): Public (business figures and reference lists), Secure
-  (customers and operations), Sensitive (health information) or Secret
-  (free-text notes and controlled drugs). Users see the Public tables of their
-  `BusinessUnit`, and its Secure tables with `Clearance` Secure. Sensitive and
-  Secret tables are granted only through an approved request, and guardrail
-  policies (`subscription-sensitive.yaml`, `subscription-secret.yaml`, type
-  `prevent`) limit who a request can be granted for.
-- **Cassandra** (Analytics group, every `BusinessUnit`, `Clearance` Secure
-  and Sensitive, `Region` APAC) gets the Public and Secure tables of every business, only
-  the APAC rows, with PII masked. Uncommenting her `PII Access`
-  attribute in `locals.tf` plays Brian's approval of unmasked names and
-  dates of birth.
-- **Brian** (`Clearance` Secure and Sensitive) gets the Public and Secure tables of his
-  `BusinessUnit`. Change it from `Health Insurance` to `Hospitals` in
-  `locals.tf` and apply: his access changes, the policies do not.
-- **Alice** (Executives group) gets the Public and Secure tables of every
-  business, with PII masked.
-- **Daniel** (no groups, permissions or attributes) gets no tables from any
-  policy. He is for the on-behalf-of (OBO) request demo: anything he sees
-  comes from an approved request.
-- **Data Stewards** (an existing SSO user, added by email in `locals.tf`) are
-  exempt from the region row filter and see every row. PII is still masked.
-- Medicare numbers are hashed, and diagnoses and numbers in clinical notes
-  are hidden except from the Clinicians group
-  (`policies/data-mask-health.yaml`).
+    make plan EPISODE=3
+    make apply EPISODE=3
 
-Load the Vitalis data into Snowflake before applying: its schemas and gold
-tables are looked up in the connection to tag them. `sql/` has a script per
-person to show the policies working.
+Before moving to another episode, run the reset steps at the end of the
+episode's script. They delete what was built on camera; otherwise Terraform
+fails creating objects that already exist with the same names, such as the
+Card Payments domain or the E1 policies. Moving back to an earlier episode
+deletes what Terraform added for later ones.
 
-The repository also has Harbourstone Financial Group data
-(`data/harbourstone_financial`). Both companies' operational data is written
-for Databricks, Snowflake, Redshift and BigQuery, with HR data on Redshift and
-marketing data on BigQuery, to try the commented-out connections with.
+The Terraform version of the E1 birthright policy also requires the
+`Access.Birthright` tag, which only the card tables have. Without it the
+policy would cover the whole domain, including the fraud tables added in E4,
+that nobody may have without a request.
 
-The configuration is deliberately data-driven. Example domains, users, groups,
-tags, identifiers and frameworks are defined in `locals.tf`, and connections in
-`connections.tf`; each user and group lists its own attributes, and
-each group lists its members by user key. Resources use `for_each`, so adding an
-example means adding an entry to `locals.tf` rather than a new resource.
+### Not managed by Terraform
 
-## Entra test users
+The provider has no resources for these, so set them up in Immuta or on the
+platform:
 
-To play the demo with identities from Microsoft Entra ID, create these test
-users and groups in Entra by hand. Terraform does not manage them. They mirror
-Cassandra, Brian and Alice. They have different names, user IDs and group names
-so that they stay separate from the Terraform-managed users and groups in
-`locals.tf`. Everything uses the `DEMO` prefix so that nobody mistakes them for
-real Immuta users.
+- **Every episode:** passwords or SSO for the demo users, and a Snowflake
+  user for each person who queries data (Alex, Jordan, Casey, Sam), mapped
+  to their Immuta user. For E6, hide Alex's and Jordan's Snowflake users:
+  the point is that they don't need one.
+- **From E2:** give Marcus Manage Policies on the Card Payments domain.
+- **E4:** give Marcus Manage Data Products on the domain, and create the
+  request form `Fraud Signals Request Form` in the Request app before
+  applying (the name is in `locals.tf`). Its one multiple-choice question is
+  "What will you use this data for?": Fraud detection, Marketing analytics,
+  Other. Dynamic review flows and review assist must be enabled.
+- **E5:** the Immuta system account in Entra ID (`GroupMember.ReadWrite.All`,
+  `Group.Read.All`, `User.Read.All`), the empty Entra group
+  `immuta-uac-fraud-dashboard`, and the Power BI report shared only with
+  that group. Sam keeps his E4 access to Fraud Signals.
+- **E6:** register the Meridian Analyst Assistant in Authorization Connect
+  and add it to the `Agents` group (add its email to `existing_members` in
+  `locals.tf`). E5 and E6 need the E4 review flow: keep it after recording
+  E4, or build it again.
 
-| Entra user (display name, UPN) | Plays | Groups | Attributes |
-|---|---|---|---|
-| `[DEMO] Diana Shaw`, `demo-diana.shaw@<tenant domain>` | Cassandra (analyst) | `DEMO-Immuta-Analytics`, `DEMO-Immuta-Users` | `BusinessUnit` Dental, Health Insurance and Hospitals, `Clearance` Secure and Sensitive, `Region` APAC. Add `PII Access` "Names and Dates of Birth" when her request is approved |
-| `[DEMO] Ethan Brooks`, `demo-ethan.brooks@<tenant domain>` | Brian (manager) | `DEMO-Immuta-Users` | `BusinessUnit` Health Insurance (change to Hospitals during the demo), `Clearance` Secure and Sensitive, `Region` APAC |
-| `[DEMO] Fiona Grant`, `demo-fiona.grant@<tenant domain>` | Alice (CEO) | `DEMO-Immuta-Executives`, `DEMO-Immuta-Users` | `Clearance` Sensitive, `Region` APAC, EMEA and AMER |
+### Review flows
 
-- Set Ethan as Diana's manager. In the story, he approves her request.
-- Assign only `DEMO-Immuta-Users` to the Immuta enterprise application. Then
-  provisioning and sign-in reach only the test users.
-- Attribute names must match the policies exactly: `Region`, `BusinessUnit`,
-  `Clearance`,
-  `PII Access`. `Region` takes more than one value for Fiona. How the
-  attributes reach Immuta depends on how the Entra integration is configured.
-- The subscription policies match the groups `Analytics` and `Executives` by
-  name. They do not match `DEMO-Immuta-Analytics` or `DEMO-Immuta-Executives`
-  until those group names are added to the subscription policies in
-  `policies/` that list `Analytics` or `Executives`. Attribute-based
-  policies (region, business unit, PII access) apply to the Entra users as
-  they are.
+Each data product starts with the simple dynamic review flow in
+`review_flows/data-access.json`: requests of 5 days or less are approved,
+longer ones go to human review. Terraform sets it when it creates the data
+product and then ignores changes to it, so the flow Marcus builds in E4 is not
+overwritten by later applies. To apply a change to the JSON, replace the
+resource:
+
+    terraform apply -replace='immuta_data_product_review_flow.data_access["fraud_signals"]'
+
+## Demo data
+
+Load the data before the first apply. See [`data/README.md`](data/README.md).
 
 ## Environments
 
-Terraform workspaces represent environments.
-
-`non-prod` is the default and is the only environment required for this example.
-Each environment's configuration, including the Immuta host (`immuta_host`),
-comes from `environments/<environment>.tfvars` (see Credentials below).
-
-For example:
-
-    make plan
-
-or explicitly:
-
-    ENVIRONMENT=non-prod make plan
-
-## Credentials
-
-The Immuta API key is supplied through:
-
-    export IMMUTA_API_KEY="..."
-
-Data products use the Request app (formerly Marketplace) API, which takes an
-Immuta personal access token and the regional URL set as `request_app_url`:
-
-    export IMMUTA_REQUEST_APP_TOKEN="..."
-
-The secrets in this README can instead go in a `.env` file in the repository
-root, which is gitignored, as shell lines like those above. `make plan`,
-`apply` and `destroy` source it.
-
-Non-secret settings you do not want to commit, such as the Immuta host, the
-Snowflake host, user, warehouse and role, and the email of the user who owns
-connection data objects, go in a per-environment variables file,
-`environments/<environment>.tfvars`. These files are gitignored, and the
-Makefile passes the one matching `ENVIRONMENT` with `-var-file`:
+Terraform workspaces represent environments. `non-prod` is the default and the
+only one this demo needs. Each environment's settings come from
+`environments/<environment>.tfvars`, which is gitignored and passed by the
+Makefile with `-var-file`:
 
     cp environments/non-prod.tfvars.example environments/non-prod.tfvars
 
-Set `snowflake_database` there if the Vitalis data is not in the
-`OPERATIONAL` database.
+## Credentials
+
+Secrets go in a `.env` file in the repository root. It is gitignored, and
+`make plan`, `apply` and `destroy` load it:
+
+    cp .env.example .env
+
+| Variable | What it is |
+|---|---|
+| `IMMUTA_API_KEY` | Immuta API key |
+| `IMMUTA_REQUEST_APP_TOKEN` | Immuta personal access token for the Request app API, for the data product (E4) |
+
+A blank value in `.env` overrides one already exported in your shell.
 
 Before applying, create the Immuta user in Snowflake with the connection's
 setup script (a user with a key pair, a role and a warehouse), and create the
 key pair as described below.
-
-### Entra ID identity connection (UAC)
-
-Set `uac_entra` in `environments/<environment>.tfvars` to manage an Entra ID
-connection, and the app registration's client secret in the environment:
-
-    export TF_VAR_uac_entra_client_secret="..."
-
-Immuta crawls the groups whose display name starts with `group_prefix`
-(`IMMUTA_` by default; `""` crawls every group in the tenant) and grants
-access by adding and removing users in them. The app registration needs the
-Microsoft Graph application permissions to read groups and manage their
-members. Leave `uac_entra` unset to manage no Entra connection.
-
-### Entra groups (UAC)
-
-`entra_groups.tf` creates the `entra_groups` Custom connection with one
-securable per Entra group in `local.entra_groups`, named
-`Entra Group <name>`, and binds each group to its securable. When a user is
-granted a securable, Immuta adds them to the Entra group, and removes them
-when access is revoked. The groups must exist and start with `group_prefix`;
-the lookup waits up to 10 minutes for the Entra connection to crawl them. A
-group can be bound to only one securable. Managed only when `uac_entra` is
-set. Securables cannot be added to data products. The Analytics securable
-stands in for platform access: it is tagged `Sensitivity.Public` and with
-every business unit, so `subscription-public.yaml` grants it to everyone.
-
-### Subscription policies
-
-No two subscription policies match the same table or securable, so Immuta
-never merges policies on one object. Users see only their own business; only
-Executives see every business:
-
-| Policy (`policies/`) | Matches | Who (any of) |
-|---|---|---|
-| `subscription-public.yaml` | Tagged `Sensitivity.Public`, including the platform access securable (Entra Group Analytics), which is tagged Public in every business unit | Executives, or `BusinessUnit` matching the `Business Unit` tag |
-| `subscription-secure.yaml` | Tagged `Sensitivity.Secure` | Executives, or `BusinessUnit` matching the table's `Business Unit` tag and `Clearance` Secure |
-| `subscription-sensitive.yaml` | Tagged `Sensitivity.Sensitive` | Guardrail: grants nothing; an approved request can grant only users with `Clearance` Sensitive |
-| `subscription-secret.yaml` | Tagged `Sensitivity.Secret` | Guardrail: grants nothing; an approved request can grant only users with `Clearance` Secret |
-
-Each table gets one `Sensitivity.*` tag (`sensitivity` in `locals.tf`). The
-Sensitive and Secret policies are guardrails (subscription type `prevent`):
-they grant nothing, and prevent a data product request being granted for
-anyone without the `Clearance`. Immuta requires a guardrail's entitlements to
-use operator `all` with no advanced rule, so they cannot filter by business
-unit: data products are per domain instead. Bronze tables are not
-tagged and match no subscription policy. Masking still
-applies after a request is approved; unmasking is a separate masking
-exception request. Keep this rule when adding a policy: give it a tag no
-other subscription policy matches.
-
-### Other platforms
-
-The Databricks, Redshift and BigQuery connections in `connections.tf` are
-commented out. To try one, uncomment its variables, its entry in
-`local.connections` and its secret in `local.connection_secrets`, and set its
-settings in `environments/<environment>.tfvars` (commented out in the
-example). Secrets come from `TF_VAR_` environment variables or key files:
-
-    export TF_VAR_databricks_token="..."   # Databricks personal access token
-    export TF_VAR_redshift_password="..."  # Redshift user's password
-
-On Redshift, unlike Snowflake and Databricks, the schemas must exist before
-the connection is created: load the HR data (database `hr`, one schema per
-company; see `data/README.md`) first.
-
-#### BigQuery service account
-
-The BigQuery connection is in public preview and must be enabled for the
-tenant. Immuta signs in with a Google Cloud service account's JSON key,
-which Terraform reads from a file outside the repository
-(`bigquery.service_account_key_file`, default
-`~/.config/gcloud/immuta-bigquery-key.json`).
-
-Before applying, follow Immuta's
-[Register a Google BigQuery Connection](https://documentation.immuta.com/saas/configuration/integrations/google-bigquery/google-bigquery-viewless-integration/register-a-google-bigquery-connection)
-requirements: enable the APIs it lists, create the custom role and the
-service account, grant the role, and create the JSON key. The key identifies
-the service account. Set `immuta_role` if the role's ID is not
-`ImmutaGovernanceRole`, and `immuta_dataset` (default `immuta_metadata`) to
-give each environment sharing the project its own dataset.
 
 ### Snowflake key pair
 
@@ -280,33 +146,28 @@ Uncomment `prevent_destroy` in `connections.tf` to guard against that.
 
     make init
     make validate
+    make test
     make plan
     make apply
 
 `apply` and `destroy` ask for confirmation. Set `AUTO_APPROVE=true` to skip
 it, for example `AUTO_APPROVE=true make apply`.
 
+`make test` runs `tests/episodes.tftest.hcl`, which checks what is managed in
+each episode against a mocked provider, without contacting Immuta.
+
 No Terraform backend is configured; state is stored locally for simplicity.
 
-## Project Structure
+## Project structure
 
-    .
-    ├── Makefile
-    ├── README.md
-    ├── versions.tf     # Terraform and provider versions
-    ├── provider.tf     # Provider configuration and the Immuta host variable
-    ├── locals.tf       # Example data
-    ├── domains.tf      # Domains, their tag assignment and copied identifiers
-    ├── identifiers.tf  # Tags and identifiers
-    ├── frameworks.tf   # Classification frameworks
-    ├── connections.tf  # Data platform connections and their variables
-    ├── data_objects.tf # Settings and tags on the Vitalis data objects
-    ├── policies.tf     # Global policies, one per file in policies/
-    ├── policies/       # Global policies in the Immuta V2 policy format (YAML)
-    │   └── domains/    # Domain policies, one directory per domain
-    ├── environments/   # <environment>.tfvars settings (gitignored) and templates
-    ├── users.tf        # Users and user attributes
-    ├── groups.tf       # Groups, group attributes and memberships
-    ├── outputs.tf      # Outputs
-    ├── sql/            # Snowflake queries to run as each person in DEMO.md
-    └── data/           # Demo data and its generator
+| Path | What it holds |
+|---|---|
+| `locals.tf` | `demo_episode`, and every user, group, tag, identifier, table, domain and data product, with the episode each one starts in |
+| `connections.tf` | The Snowflake connection |
+| `data_objects.tf` | Data policy settings and tags on the demo tables |
+| `users.tf`, `groups.tf`, `identifiers.tf`, `domains.tf`, `data_products.tf` | One resource per entry in `locals.tf` |
+| `policies.tf`, `policies/` | Global policies, one YAML file each; `policy_episodes` in `locals.tf` sets the episode each starts in |
+| `review_flows/` | The simple dynamic review flow data products start with |
+| `data/` | SQL that loads the demo data |
+| `tests/` | `terraform test` suite |
+| `scripts/` | The episode scripts |

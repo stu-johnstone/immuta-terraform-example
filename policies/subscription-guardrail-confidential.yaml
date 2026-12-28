@@ -1,0 +1,20 @@
+# E1, built on camera by Priya: the central guardrail. Prevents access to
+# Sensitivity.Confidential data for anyone without Training = Data Privacy,
+# whatever any other policy or request grants. It grants nothing itself.
+name: Confidential data requires privacy training
+policyKey: confidential data requires privacy training
+type: subscription
+actions:
+  type: prevent
+  entitlements:
+    operator: all
+    attributes:
+      - name: Training
+        value: Data Privacy
+  automaticSubscription: false
+  allowDiscovery: false
+  shareResponsibility: false
+  description: Confidential data is only for users who have completed data privacy training.
+circumstances:
+  - type: tags
+    tag: Sensitivity.Confidential

@@ -1,0 +1,18 @@
+# E2, built on camera by Priya: only show rows whose Country-tagged column is
+# one of the user's Country attribute values. Alex (US) sees US rows, Jordan
+# (JP) sees JP rows. Members of Compliance (Casey) see every country.
+name: Country-based row access
+policyKey: country based row access
+type: data
+actions:
+  - rules:
+      - type: Row Restriction by Custom Where Clause
+        exceptions:
+          operator: any
+          groups:
+            - Compliance
+        config:
+          predicate: "@attributeValuesContains('Country', @columnTagged('Country'))"
+circumstances:
+  - type: columnTags
+    columnTag: Country

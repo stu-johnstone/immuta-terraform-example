@@ -9,17 +9,18 @@ resource "immuta_user" "users" {
 
 locals {
   # Immuta stores one attribute record per value, so expand
-  # `jane = { Region = ["APAC", "EMEA"] }` into one entry per value,
-  # keyed "<user>:<attribute>:<value>" (e.g. "jane:Region:APAC").
+  # `jordan = { Country = { JP = 1 } }` into one entry per value, keyed
+  # "<user>:<attribute>:<value>" (e.g. "jordan:Country:JP"). Values whose
+  # first episode is after demo_episode are left out.
   user_attributes = {
     for attribute in flatten([
       for user_key, user in local.users : [
         for name, attribute_values in user.attributes : [
-          for value in attribute_values : {
+          for value, from_episode in attribute_values : {
             user  = user_key
             name  = name
             value = value
-          }
+          } if var.demo_episode >= from_episode
         ]
       ]
     ]) : "${attribute.user}:${attribute.name}:${attribute.value}" => attribute

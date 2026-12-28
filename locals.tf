@@ -1,460 +1,314 @@
-# Example data for the demo in DEMO.md, using the Vitalis Health data in
-# data/vitalis_health, loaded into Snowflake. Add or change entries here; the
-# resources in the other .tf files create one Immuta object per entry.
+# The Meridian Bank demo in scripts/ (Immuta in Action, episodes 1 to
+# 6). Add or change entries here; the resources in the other .tf files create
+# one Immuta object per entry.
 #
-# Map keys (for example `cassandra` or `analytics`) are stable Terraform
+# Map keys (for example `alex` or `card_payments`) are stable Terraform
 # identifiers. Renaming a key replaces the Immuta object, so treat keys as IDs.
+#
+# Episodes build on each other, and each one builds some of its objects on
+# camera. Set demo_episode to the episode about to be recorded: Terraform
+# creates that episode's pre-production checklist, including what earlier
+# episodes built on camera, and nothing the episode builds itself. Entries
+# with an episode number (`from_episode`, or the numbers in the `tags`,
+# `attributes`, `members` and `policy_episodes` maps below) exist only from
+# that episode on.
+
+variable "demo_episode" {
+  description = "The episode about to be recorded, 1 to 6. Terraform sets up that episode's starting state."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = contains([1, 2, 3, 4, 5, 6], var.demo_episode)
+    error_message = "demo_episode must be a whole number from 1 to 6."
+  }
+}
 
 locals {
-  # Vitalis Health's businesses: one Snowflake schema each (in
-  # var.snowflake_database). Each schema is tagged with `tag` (a key from
-  # local.tags), which business unit subscription policies and domains match
-  # on. `gold_tables` make up the business unit's data product.
-  #
-  # `sensitivity` gives every silver and gold table exactly one level, applied
-  # as the tag "Sensitivity.<Level>" (data_objects.tf):
-  #   public     business figures and reference lists      automatic
-  #   secure     customers and operations (PII masked)     automatic
-  #   sensitive  health information: diagnoses, identifiers,
-  #              medical alerts                            request, guardrail
-  #   secret     free-text notes and controlled drugs      request, guardrail
-  # A user's Clearance lists every level they hold (Secure, Sensitive, Secret).
-  # See policies/subscription-*.yaml. Bronze tables are not tagged, so no
-  # policy grants them. Snowflake names are upper case.
-  vitalis_business_units = {
-    health_insurance = {
-      schema      = "HEALTH_INSURANCE"
-      tag         = "bu_health_insurance"
-      gold_tables = ["GOLD_CLAIMS_MONTHLY", "GOLD_COVER_MIX", "GOLD_MEMBER_360"]
+  # The Snowflake database data/ loads the demo data into. Fixed, because the
+  # demo scripts' queries use this name.
+  snowflake_database = "MERIDIAN"
 
-      sensitivity = {
-        GOLD_CLAIMS_MONTHLY        = "public"
-        GOLD_COVER_MIX             = "public"
-        SILVER_PROVIDERS           = "public"
-        GOLD_MEMBER_360            = "secure"
-        SILVER_MEMBERS             = "secure"
-        SILVER_POLICIES            = "secure"
-        SILVER_CLAIMS              = "sensitive"
-        SILVER_MEMBER_INTERACTIONS = "secret"
+  # Tables Terraform tags, by key. `tags` maps keys from local.tags to the
+  # first episode the tag is applied in. HR.EMPLOYEES is registered but never
+  # tagged, so it stays out of the Card Payments domain (E1).
+  data_objects = {
+    card_transactions = {
+      connection = "snowflake"
+      path       = [local.snowflake_database, "CARDS", "CARD_TRANSACTIONS"]
+      tags = {
+        domain_card_payments     = 1
+        access_birthright        = 1
+        sensitivity_confidential = 1
       }
     }
 
-    hospitals = {
-      schema      = "HOSPITALS"
-      tag         = "bu_hospitals"
-      gold_tables = ["GOLD_DAILY_ADMISSIONS", "GOLD_HOSPITAL_CENSUS", "GOLD_LENGTH_OF_STAY", "GOLD_PATIENT_JOURNEY"]
-
-      sensitivity = {
-        GOLD_DAILY_ADMISSIONS    = "public"
-        GOLD_HOSPITAL_CENSUS     = "public"
-        GOLD_LENGTH_OF_STAY      = "public"
-        SILVER_HOSPITALS         = "public"
-        SILVER_PATIENTS          = "sensitive"
-        SILVER_ADMISSIONS        = "sensitive"
-        GOLD_PATIENT_JOURNEY     = "sensitive"
-        SILVER_CLINICAL_NOTES    = "secret"
-        SILVER_MEDICATION_ORDERS = "secret"
+    customers = {
+      connection = "snowflake"
+      path       = [local.snowflake_database, "CARDS", "CUSTOMERS"]
+      tags = {
+        domain_card_payments = 1
+        access_birthright    = 1
       }
     }
 
-    dental = {
-      schema      = "DENTAL"
-      tag         = "bu_dental"
-      gold_tables = ["GOLD_CLINIC_DAILY", "GOLD_PATIENT_RECALL", "GOLD_TREATMENT_MIX"]
+    # Granted only to Agents (policies/subscription-agents-merchant-categories.yaml).
+    merchant_categories = {
+      connection = "snowflake"
+      path       = [local.snowflake_database, "REF", "MERCHANT_CATEGORIES"]
+      tags = {
+        data_reference = 1
+      }
+    }
 
-      sensitivity = {
-        GOLD_CLINIC_DAILY      = "public"
-        GOLD_TREATMENT_MIX     = "public"
-        SILVER_CLINICS         = "public"
-        SILVER_APPOINTMENTS    = "secure"
-        SILVER_TREATMENTS      = "secure"
-        SILVER_DENTAL_PATIENTS = "sensitive"
-        GOLD_PATIENT_RECALL    = "sensitive"
-        SILVER_DENTAL_NOTES    = "secret"
+    # The fraud tables join the Card Payments domain in E4, so the domain
+    # shows only the card tables in E1 to E3. They never get
+    # Access.Birthright: nobody has them without a request.
+    fraud_signals = {
+      connection = "snowflake"
+      path       = [local.snowflake_database, "FRAUD", "FRAUD_SIGNALS"]
+      tags = {
+        sensitivity_confidential = 1
+        domain_card_payments     = 4
+      }
+    }
+
+    chargebacks = {
+      connection = "snowflake"
+      path       = [local.snowflake_database, "FRAUD", "CHARGEBACKS"]
+      tags = {
+        sensitivity_confidential = 1
+        domain_card_payments     = 4
       }
     }
   }
 
-  # One domain per business unit. `assignment_tags` (keys from local.tags)
-  # assign every data source with one of the tags to the domain.
+  # Priya creates the domain on camera in E1, so Terraform manages it from E2.
+  # `assignment_tags` (keys from local.tags) assign every data source with
+  # one of the tags to the domain.
   domains = {
-    health_insurance = {
-      name            = "Health Insurance"
-      description     = "Vitalis private health insurance: members, policies, claims, providers and interactions"
-      assignment_tags = ["bu_health_insurance"]
-
-      # Keys from local.identifiers. Immuta copies each reference identifier
-      # into the domain; the original is left untouched.
-      reference_identifiers = ["name", "date_of_birth", "contact_details", "financial_account", "region", "health_identifier", "diagnosis", "clinical_notes"]
-    }
-
-    hospitals = {
-      name                  = "Hospitals"
-      description           = "Vitalis private hospitals: patients, admissions, clinical notes and medication orders"
-      assignment_tags       = ["bu_hospitals"]
-      reference_identifiers = ["name", "date_of_birth", "contact_details", "financial_account", "region", "health_identifier", "diagnosis", "clinical_notes"]
-    }
-
-    dental = {
-      name                  = "Dental"
-      description           = "Vitalis dental clinics: patients, appointments, treatments and dental notes"
-      assignment_tags       = ["bu_dental"]
-      reference_identifiers = ["name", "date_of_birth", "contact_details", "financial_account", "region", "health_identifier", "diagnosis", "clinical_notes"]
+    card_payments = {
+      name            = "Card Payments"
+      description     = "Meridian's card business: card transactions, customers and fraud data."
+      assignment_tags = ["domain_card_payments"]
+      from_episode    = 2
     }
   }
 
   # Data products in the Request app (formerly Marketplace), managed only when
-  # request_app_url is set (see data_products.tf). Who can use the tables is
-  # still decided by the subscription policies.
+  # request_app_url is set (see data_products.tf). Each starts with the simple
+  # review flow in review_flows/data-access.json, which E4 replaces on camera.
   data_products = {
-    health_insurance_insights = {
-      name        = "Health Insurance Insights"
-      description = "Gold (business insight) tables for Vitalis Health Insurance."
+    fraud_signals = {
+      name        = "Fraud Signals"
+      description = "Fraud signals and chargebacks, for fraud detection."
 
-      # Key from local.domains. The data product's data sources are the tables
-      # in this domain with these names.
-      domain = "health_insurance"
-      tables = local.vitalis_business_units.health_insurance.gold_tables
+      # Key from local.domains, and keys from local.data_objects.
+      domain = "card_payments"
+      tables = ["fraud_signals", "chargebacks"]
 
-      # Email of an existing Immuta user.
-      subject_matter_expert = "stu.johnstone@immuta.com"
+      # Key from local.users.
+      subject_matter_expert = "marcus"
 
-      # Name of an existing Request app request form, used both for access
-      # requests and masking exception requests.
-      request_form = "Standard Request Form"
-    }
+      # Name of the request form from the E4 checklist, created in the Request
+      # app (Terraform cannot create it). Used for access and masking
+      # exception requests.
+      request_form = "Fraud Signals Request Form"
 
-    hospitals_insights = {
-      name                  = "Hospitals Insights"
-      description           = "Gold (business insight) tables for Vitalis Hospitals."
-      domain                = "hospitals"
-      tables                = local.vitalis_business_units.hospitals.gold_tables
-      subject_matter_expert = "stu.johnstone@immuta.com"
-      request_form          = "Standard Request Form"
-    }
-
-    dental_insights = {
-      name                  = "Dental Insights"
-      description           = "Gold (business insight) tables for Vitalis Dental."
-      domain                = "dental"
-      tables                = local.vitalis_business_units.dental.gold_tables
-      subject_matter_expert = "stu.johnstone@immuta.com"
-      request_form          = "Standard Request Form"
+      from_episode = 4
     }
   }
 
-  # Key => fully qualified tag name. Tags are hierarchical, and Immuta creates
-  # missing parents (for example "PII"). The policies in policies/ refer to
-  # these names.
+  # The first episode each policy in policies/ exists in. A policy built on
+  # camera in episode N starts in episode N + 1, so the episode can build it.
+  # Files not listed here exist in every episode.
+  policy_episodes = {
+    "subscription-guardrail-confidential.yaml"   = 2 # built in E1
+    "subscription-birthright-card-payments.yaml" = 2 # built in E1
+    "data-row-country.yaml"                      = 3 # built in E2
+    "data-mask-customer-pii.yaml"                = 4 # built in E3
+  }
+
+  # Key => fully qualified tag name. Immuta creates missing parents (for
+  # example "PII"). The policies in policies/ refer to these names.
   tags = {
+    # Applied to tables in data_objects.tf.
+    domain_card_payments     = "Domain.Card Payments"
+    access_birthright        = "Access.Birthright"
+    sensitivity_confidential = "Sensitivity.Confidential"
+    data_reference           = "Data.Reference"
+
     # Applied to columns by identifiers.
-    pii_name              = "PII.Name"
-    pii_date_of_birth     = "PII.Date of Birth"
-    pii_contact_details   = "PII.Contact Details"
-    pii_financial_account = "PII.Financial Account"
-    region                = "Data.Region"
-    phi_health_identifier = "PHI.Health Identifier"
-    phi_diagnosis         = "PHI.Diagnosis"
-    phi_clinical_notes    = "PHI.Clinical Notes"
-
-    # Applied to schemas and tables in data_objects.tf.
-    bu_health_insurance = "Business Unit.Health Insurance"
-    bu_hospitals        = "Business Unit.Hospitals"
-    bu_dental           = "Business Unit.Dental"
-
-    # One per table, from vitalis_business_units sensitivity.
-    sensitivity_public    = "Sensitivity.Public"
-    sensitivity_secure    = "Sensitivity.Secure"
-    sensitivity_sensitive = "Sensitivity.Sensitive"
-    sensitivity_secret    = "Sensitivity.Secret"
-
-    # Used by the HR framework.
-    employee_name          = "Discovered.Employee Name"
-    internal_employee_data = "HR Framework.Internal Employee Data"
+    country         = "Country"
+    pii_name        = "PII.Name"
+    pii_email       = "PII.Email"
+    pii_card_number = "PII.Card Number"
   }
 
-  # Classification frameworks apply a tag to columns based on tags already
-  # found on the column, its neighbouring columns or its data source.
-  frameworks = {
-    hr = {
-      short_name  = "HR Information v2"
-      name        = "HR Information Framework v2"
-      description = "Finds internal employee information and tags it for HR."
-      active      = true
-
-      # Tags used by the framework (keys from local.tags) => confidentiality
-      # sensitivity: 0 non-sensitive, 1 sensitive, 2 highly sensitive, or null
-      # for none.
-      tags = {
-        internal_employee_data = 1
-      }
-
-      # Each rule applies `classification_tag` when one of its criteria tags
-      # is found. Criteria are `column_tags` (same column),
-      # `neighbor_column_tags` (any column in the data source) and
-      # `table_tags` (the data source); omit the ones a rule does not use.
-      rules = {
-        employee_data = {
-          name                 = "Employee data"
-          classification_tag   = "internal_employee_data"
-          neighbor_column_tags = ["employee_name"]
-        }
-      }
-    }
-  }
-
-  # Identifiers apply tags (keys from local.tags) to matching columns. These
-  # match the Vitalis column names, in bronze, silver and
-  # gold. Write column name regexes in lower case: identifiers.tf also
-  # matches the upper-case names Snowflake uses.
-  # `domain = null` makes a tenant-wide reference identifier; set it to a key
-  # from local.domains to create the identifier inside that domain.
+  # Identifiers apply tags (keys from local.tags) to matching columns. Write
+  # column name regexes in lower case: identifiers.tf also matches the
+  # upper-case names Snowflake uses.
   identifiers = {
-    # Names and dates of birth are masked unless a user is approved to see
-    # them (see policies/data-mask-names-dob.yaml).
-    name = {
-      name        = "Person name columns"
-      description = "Columns that hold a person's name"
+    customer_name = {
+      name        = "Customer name columns"
+      description = "Columns that hold a customer's name"
       type        = "columnNameRegex"
-      regex       = "^(first_name|last_name|guardian_name|next_of_kin_name)$"
+      regex       = "^customer_name$"
       tags        = ["pii_name"]
-      domain      = null
     }
 
-    date_of_birth = {
-      name        = "Date of birth columns"
-      description = "Columns that hold a date of birth"
+    email = {
+      name        = "Email columns"
+      description = "Columns that hold an email address"
       type        = "columnNameRegex"
-      regex       = "^date_of_birth$"
-      tags        = ["pii_date_of_birth"]
-      domain      = null
+      regex       = "^email$"
+      tags        = ["pii_email"]
     }
 
-    contact_details = {
-      name        = "Contact detail columns"
-      description = "Columns that hold an email address, phone number or street address"
+    card_number = {
+      name        = "Card number columns"
+      description = "Columns that hold a full card number"
       type        = "columnNameRegex"
-      regex       = "^(email|phone|mobile_phone|address_line|next_of_kin_phone)$"
-      tags        = ["pii_contact_details"]
-      domain      = null
+      regex       = "^card_number$"
+      tags        = ["pii_card_number"]
     }
 
-    financial_account = {
-      name        = "Financial account columns"
-      description = "Columns that hold a card number, BSB or account number"
+    # Compared with the user's Country attribute by the E2 row filter. The
+    # fraud tables use merchant_country, which this does not match.
+    country = {
+      name        = "Country columns"
+      description = "Columns that hold the country (US, JP, GB, SG or AU) a row belongs to"
       type        = "columnNameRegex"
-      regex       = "^(card_number|bsb|debit_bsb|debit_account_number)$"
-      tags        = ["pii_financial_account"]
-      domain      = null
-    }
-
-    # Every silver and gold table has a `region` column (APAC, EMEA or AMER),
-    # which the row-level policy compares with the user's Region attribute.
-    region = {
-      name        = "Region columns"
-      description = "Columns that hold the region (APAC, EMEA or AMER) a row belongs to"
-      type        = "columnNameRegex"
-      regex       = "^region$"
-      tags        = ["region"]
-      domain      = null
-    }
-
-    # Vitalis health data (see policies/data-mask-health.yaml).
-    health_identifier = {
-      name        = "Health identifier columns"
-      description = "Columns that hold a Medicare number, IHI or NHI number"
-      type        = "columnNameRegex"
-      regex       = "^(medicare_number|health_identifier)$"
-      tags        = ["phi_health_identifier"]
-      domain      = null
-    }
-
-    diagnosis = {
-      name        = "Diagnosis columns"
-      description = "Columns that hold a diagnosis code or description"
-      type        = "columnNameRegex"
-      regex       = "^(diagnosis_code|primary_diagnosis_code|diagnosis_description)$"
-      tags        = ["phi_diagnosis"]
-      domain      = null
-    }
-
-    clinical_notes = {
-      name        = "Clinical note columns"
-      description = "Free-text clinical and contact notes, which can contain phone and Medicare numbers"
-      type        = "columnNameRegex"
-      regex       = "^(notes|note_text|latest_note|last_contact_note)$"
-      tags        = ["phi_clinical_notes"]
-      domain      = null
-    }
-
-    # Created directly inside the Dental domain: a dental patient's medical
-    # alerts (allergies, anticoagulants, pregnancy) are treated as diagnoses.
-    dental_medical_alerts = {
-      name        = "Medical alert columns"
-      description = "Columns that hold a dental patient's medical alerts"
-      type        = "columnNameRegex"
-      regex       = "^medical_alerts$"
-      tags        = ["phi_diagnosis"]
-      domain      = "dental"
+      regex       = "^country$"
+      tags        = ["country"]
     }
   }
 
-  # The people in DEMO.md. In the demo their attributes come from Entra; here
-  # they are set directly so the story can be replayed with Terraform.
+  # The people in the demo scripts. `attributes` maps each attribute name to
+  # its values, each with the first episode it is assigned in. Surnames not
+  # given in the scripts are made up.
   users = {
-    # New analytics employee. Her BusinessUnit values give her the public
-    # tables of every business, and Clearance Secure their secure tables;
-    # Clearance Sensitive lets her request health information;
-    # her Region limits the rows she sees, and PII is masked.
-    cassandra = {
-      user_id     = "stu.johnstone+cassandra.lee@immuta.com"
-      name        = "Cassandra Lee"
-      email       = "stu.johnstone+cassandra.lee@immuta.com"
+    # Head of Data Governance: builds the central policies, assigns
+    # attributes and registers connections (E5).
+    priya = {
+      user_id     = "stu.johnstone+priya.shah@immuta.com"
+      name        = "Priya Shah"
+      email       = "stu.johnstone+priya.shah@immuta.com"
+      permissions = ["GOVERNANCE", "USER_ADMIN", "APPLICATION_ADMIN"]
+      attributes  = {}
+    }
+
+    # Card Payments domain steward. No global permissions: his domain
+    # permissions (Manage Policies, Manage Data Products) are assigned in
+    # Immuta, because the provider cannot manage them.
+    marcus = {
+      user_id     = "stu.johnstone+marcus.lee@immuta.com"
+      name        = "Marcus Lee"
+      email       = "stu.johnstone+marcus.lee@immuta.com"
       permissions = []
+      attributes  = {}
+    }
 
-      # Attribute name => list of values.
+    # Card Payments analyst, New York.
+    alex = {
+      user_id     = "stu.johnstone+alex.rivera@immuta.com"
+      name        = "Alex Rivera"
+      email       = "stu.johnstone+alex.rivera@immuta.com"
+      permissions = []
       attributes = {
-        BusinessUnit = ["Dental", "Health Insurance", "Hospitals"]
-        Clearance    = ["Secure", "Sensitive"]
-        Region       = ["APAC"]
-
-        # Brian's approval of unmasked names and dates of birth (DEMO.md):
-        # uncomment when her request is approved. Until then all PII is
-        # masked for her.
-        # "PII Access" = ["Names and Dates of Birth"]
+        Country  = { US = 1 }
+        Training = { "Data Privacy" = 1 }
       }
     }
 
-    # Manager. His BusinessUnit decides which business's data he sees: moved
-    # from Health Insurance to Hospitals (DEMO.md), with no policy change.
-    brian = {
-      user_id     = "stu.johnstone+brian.walsh@immuta.com"
-      name        = "Brian Walsh"
-      email       = "stu.johnstone+brian.walsh@immuta.com"
+    # Card Payments analyst, Tokyo. Completes her training at the end of E1
+    # (on camera), so it is assigned from E2.
+    jordan = {
+      user_id     = "stu.johnstone+jordan.kim@immuta.com"
+      name        = "Jordan Kim"
+      email       = "stu.johnstone+jordan.kim@immuta.com"
       permissions = []
-
       attributes = {
-        BusinessUnit = ["Hospitals"]
-        Clearance    = ["Secure", "Sensitive"]
-        Region       = ["APAC"]
+        Country  = { JP = 1 }
+        Training = { "Data Privacy" = 2 }
       }
     }
 
-    # CEO. The Executives group entitles her to the public and secure tables
-    # of every business, with no standing access to person-level data;
-    # Clearance Sensitive lets her be granted health information on request.
-    #
-    # She also plays the central data governance team in the federated
-    # governance demo (DEMO.md): GOVERNANCE lets her see and edit every
-    # domain, policy and data product. It grants no data access.
-    alice = {
-      user_id     = "stu.johnstone+alice.morgan@immuta.com"
-      name        = "Alice Morgan"
-      email       = "stu.johnstone+alice.morgan@immuta.com"
-      permissions = ["GOVERNANCE"]
-
+    # Compliance: sees every country (E2) and unmasked values (E3).
+    casey = {
+      user_id     = "stu.johnstone+casey.brooks@immuta.com"
+      name        = "Casey Brooks"
+      email       = "stu.johnstone+casey.brooks@immuta.com"
+      permissions = []
       attributes = {
-        Clearance = ["Sensitive"]
-        Region    = ["APAC", "EMEA", "AMER"]
+        Training = { "Data Privacy" = 1 }
       }
     }
 
-    # On-behalf-of (OBO) demo user. No permissions, attributes or groups, so
-    # no policy grants him any table: anything he sees comes from an approved
-    # request.
-    #
-    # Granted tables are still row-filtered by Region
-    # (policies/data-row-region.yaml): without a Region he would see the
-    # tables of an approved request but no rows. Sensitive tables can only be
-    # granted with Clearance Sensitive (policies/subscription-sensitive.yaml);
-    # uncomment it when a request should cover Sensitive tables. Neither
-    # attribute grants a table on its own.
-    daniel = {
-      user_id     = "stu.johnstone+daniel.park@immuta.com"
-      name        = "Daniel Park"
-      email       = "stu.johnstone+daniel.park@immuta.com"
+    # Fraud data scientist (E4, E5). Needs a Snowflake user for the fraud
+    # tables, like Alex, Jordan and Casey.
+    sam = {
+      user_id     = "stu.johnstone+sam.patel@immuta.com"
+      name        = "Sam Patel"
+      email       = "stu.johnstone+sam.patel@immuta.com"
       permissions = []
-
       attributes = {
-        # Clearance = ["Sensitive"]
-        Region = ["APAC"]
+        Training = { "Data Privacy" = 1 }
       }
+    }
+
+    # Intern, denied automatically (E4).
+    riley = {
+      user_id     = "stu.johnstone+riley.chen@immuta.com"
+      name        = "Riley Chen"
+      email       = "stu.johnstone+riley.chen@immuta.com"
+      permissions = []
+      attributes  = {}
     }
   }
 
-  # Group names are used in policies/ subscription policies.
+  # Group names are used in policies/. `members` maps keys from local.users
+  # to the first episode they are members in.
   groups = {
-    analytics = {
-      name        = "Analytics"
-      description = "Analytics team"
-      email       = "analytics@example.com"
-
-      # Keys from local.users.
-      members = ["cassandra"]
-
-      # Attribute name => value.
-      attributes = {
-        Department = "Analytics"
-      }
+    # Casey joins from E2, when she first needs the card tables. In E1 the
+    # group holds only Alex and Jordan.
+    card_payments_analysts = {
+      name        = "Card Payments Analysts"
+      description = "Card Payments analysts"
+      email       = "card-payments-analysts@example.com"
+      members     = { alex = 1, jordan = 1, casey = 2 }
     }
 
-    executives = {
-      name        = "Executives"
-      description = "Executive team"
-      email       = "executives@example.com"
-      members     = ["alice"]
-
-      attributes = {
-        Department = "Executive"
-      }
+    compliance = {
+      name        = "Compliance"
+      description = "Compliance team: exempt from country filtering and masking"
+      email       = "compliance@example.com"
+      members     = { casey = 1 }
     }
 
-    # Vitalis treating clinicians: see diagnoses and unredacted clinical notes
-    # (policies/data-mask-health.yaml). Add members as needed.
-    clinicians = {
-      name        = "Clinicians"
-      description = "Vitalis treating clinicians"
-      email       = "clinicians@example.com"
-      members     = []
-      attributes  = {}
+    fraud_analysts = {
+      name        = "fraud-analysts"
+      description = "Fraud data scientists"
+      email       = "fraud-analysts@example.com"
+      members     = { sam = 1 }
     }
 
-    # Hospitals care managers: diagnoses are revealed to them in Hospitals
-    # data only, by the Hospitals domain's own reveal policy
-    # (policies/domains/hospitals/data-reveal-diagnosis.yaml).
-    hospitals_care_managers = {
-      name        = "Hospitals Care Managers"
-      description = "Vitalis Hospitals care managers"
-      email       = "hospitals-care-managers@example.com"
-      members     = ["brian"]
-      attributes  = {}
+    interns = {
+      name        = "Interns"
+      description = "Interns"
+      email       = "interns@example.com"
+      members     = { riley = 1 }
     }
 
-    # Health Insurance claims assessors: names and dates of birth are revealed
-    # to them in Health Insurance data only, by that domain's reveal policy
-    # (policies/domains/health_insurance/data-reveal-names-dob.yaml). No
-    # members: a second domain policy example, not used in the demo.
-    health_insurance_claims_assessors = {
-      name        = "Health Insurance Claims Assessors"
-      description = "Vitalis Health Insurance claims assessors"
-      email       = "health-insurance-claims-assessors@example.com"
-      members     = []
-      attributes  = {}
-    }
-
-    # Exempt from the region row filter (policies/data-row-region.yaml), so
-    # members see rows from every region. PII masking still applies.
-    data_stewards = {
-      name        = "Data Stewards"
-      description = "Sees rows from every region"
-      email       = "data-stewards@example.com"
-      members     = []
-
-      # Existing Immuta users that are not in local.users (for example SSO
-      # users), by email.
-      existing_members = ["stu.johnstone@immuta.com"]
-
-      attributes = {}
+    # The Meridian Analyst Assistant (E6). The agent is registered in
+    # Authorization Connect, outside Terraform: add its Immuta user's email to
+    # existing_members once it exists.
+    agents = {
+      name             = "Agents"
+      description      = "Registered AI agents"
+      email            = "agents@example.com"
+      members          = {}
+      existing_members = []
     }
   }
 }

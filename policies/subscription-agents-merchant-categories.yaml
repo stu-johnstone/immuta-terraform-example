@@ -1,0 +1,18 @@
+# E6 pre-production: the Agents group (the registered agent identity) can read
+# the merchant category reference table. Alex and Jordan are not in Agents, so
+# they cannot query it directly, but the agent's answers can use it.
+#
+# In place from the start: it only matches REF.MERCHANT_CATEGORIES (tagged
+# Data.Reference in data_objects.tf), which no other episode uses.
+name: Agents reference data access
+policyKey: agents reference data access
+type: subscription
+actions:
+  type: entitlements
+  advanced: "@isInGroups('Agents')"
+  automaticSubscription: true
+  allowDiscovery: false
+  description: Reference data the Meridian Analyst Assistant needs to answer questions.
+circumstances:
+  - type: tags
+    tag: Data.Reference

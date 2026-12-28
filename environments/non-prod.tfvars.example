@@ -1,50 +1,26 @@
 # Settings for the non-prod environment. Copy to non-prod.tfvars (gitignored)
 # and set your values; the Makefile passes environments/$ENVIRONMENT.tfvars
-# with -var-file. Never put secrets here: the Snowflake private key is read
-# from a file (see README.md).
+# with -var-file. Never put secrets here: they go in .env (see .env.example)
+# and the Snowflake private key is read from a file (see README.md).
+
+# The demo episode about to be recorded, 1 to 6. Terraform sets up that
+# episode's starting state (see README.md). `make plan EPISODE=3` overrides it.
+demo_episode = 1
 
 # Immuta tenant this environment manages.
 immuta_host = "https://example.hosted.immutacloud.com/"
 
-# Request app (formerly Marketplace) API for data products: the URL of the
-# tenant's region (na, eu or ap). The token comes from IMMUTA_REQUEST_APP_TOKEN.
-# Leave unset to manage no data products.
+# Request app (formerly Marketplace) API for the Fraud Signals data product
+# (E4): the URL of the tenant's region (na, eu or ap). The token comes from
+# IMMUTA_REQUEST_APP_TOKEN. Leave unset to manage no data products.
 request_app_url = "https://na.api.immutacloud.com/marketplace"
 
 # An existing Immuta user who owns the data objects connections register.
 data_owner_email = "data.owner@example.com"
 
+# Snowflake. The demo data is in database MERIDIAN.
 snowflake_host      = "abc12345.us-east-1.snowflakecomputing.com"
 snowflake_warehouse = "IMMUTA_WH"
 snowflake_role      = "IMMUTA_SYSTEM_ROLE"
 snowflake_username  = "IMMUTA_STU_DEMO"
 # snowflake_private_key_file = "~/.ssh/immuta_snowflake_key.p8"  # the default
-
-# Snowflake database the Vitalis Health demo data was loaded into (see
-# data/README.md). Case-sensitive. Defaults to "OPERATIONAL".
-# snowflake_database = "OPERATIONAL"
-
-# Entra ID identity connection (UAC). Leave unset for none. The client secret
-# comes from TF_VAR_uac_entra_client_secret.
-# uac_entra = {
-#   tenant_id    = "00000000-0000-0000-0000-000000000000"
-#   client_id    = "00000000-0000-0000-0000-000000000000"
-#   group_prefix = "IMMUTA_"  # the default; "" crawls every group
-# }
-
-# Other platforms, for the connections commented out in connections.tf.
-# Their secrets come from TF_VAR_databricks_token and TF_VAR_redshift_password.
-# databricks_host = "dbc-00000000-0000.cloud.databricks.com"
-# databricks_path = "/sql/1.0/warehouses/0000000000000000"
-#
-# redshift_host     = "my-cluster.abc123xyz.us-east-1.redshift.amazonaws.com"
-# redshift_username = "immuta_system"
-#
-# bigquery = {
-#   project_id               = "my-gcp-project"
-#   location                 = "US"
-#   directory_customer_id    = "C01234abc"
-#   service_account_key_file = "~/.config/gcloud/immuta-bigquery-key.json"  # the default
-#   immuta_role              = "ImmutaGovernanceRole"                       # the default
-#   immuta_dataset           = "immuta_metadata"                            # the default
-# }
