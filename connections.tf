@@ -99,7 +99,7 @@ locals {
           port                 = 443
           warehouse            = var.snowflake_warehouse
           role                 = var.snowflake_role
-          immutaSystemDatabase = "IMMUTA_STU_J"
+          immutaSystemDatabase = "IMMUTA_MERIDIAN"
         }
         auditConfiguration = {
           enabled = false

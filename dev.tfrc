@@ -1,0 +1,6 @@
+  provider_installation {
+    dev_overrides {
+      "stu-johnstone/immuta" = "/Users/work/Code/terraform-provider-immuta"
+    }
+    direct {} # other providers install as normal
+  }
